@@ -30,7 +30,7 @@ for dir in proc sys dev run; do
     mount --rbind "/$dir" "$dir"
     mount --make-rslave "$dir"
 done
-chroot . /usr/bin/env -i HOME=/root PATH=/usr/sbin:/usr/bin:/sbin:/bin /bin/bash -e <<'CHROOT'
+cat > tmp/bootstrap.sh <<'CHROOT'
 source /etc/profile
 emerge-webrsync
 mkdir -p /etc/portage/package.use
@@ -45,6 +45,9 @@ echo 'GRUB_CMDLINE_LINUX="console=tty0 console=ttyS0,115200n8"' >> /etc/default/
 grub-install --target=i386-pc /dev/vda
 grub-mkconfig -o /boot/grub/grub.cfg
 CHROOT
+chroot . /usr/bin/env -i HOME=/root TERM=linux PATH=/usr/sbin:/usr/bin:/sbin:/bin \
+    /bin/bash -e /tmp/bootstrap.sh </dev/ttyS0
+rm tmp/bootstrap.sh
 cd /
 umount -R /mnt/gentoo
 poweroff
