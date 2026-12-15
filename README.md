@@ -21,9 +21,11 @@ install -Dm644 ~/.ssh/id_ed25519.pub installer/inventory/id_ed25519.pub
 ./argo setup
 ```
 
-This targets **all ten guests**. Append `--limit debian-core-01` to target one.
-Ansible installs one guest at a time, waits for root SSH and Python, then
-configures access and runs each OS's developer playbook. First contact uses
+Both `setup` and `install` launch **all selected OS installers in parallel**.
+The ten default guests total 80 GiB of RAM plus host overhead. Use
+`--limit debian-core-01` to target one guest or a comma-separated list for a subset.
+Ansible waits for root SSH and Python. The setup playbook then configures
+access and runs each OS's developer playbook in sequence. First contact uses
 SSH `accept-new` on the trusted guest network. Changed host keys are rejected.
 
 - `./argo install` runs the OS installation stage only. It starts

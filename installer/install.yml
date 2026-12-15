@@ -1,9 +1,8 @@
 ---
-- name: Install inventory guests one at a time
+- name: Install selected inventory guests in parallel
   hosts: all
   gather_facts: false
-  serial: 1
-  any_errors_fatal: true
+  strategy: linear
   vars:
     launcher_dir: "{{ kvm_installer_dir | default(playbook_dir) }}"
   tasks:
@@ -32,8 +31,31 @@
           - "{{ vm_memory_mib | default(8192) }}"
           - --size
           - "{{ vm_disk_gib | default(64) }}"
-      register: launch
-      changed_when: "'Already running' not in launch.stdout_lines"
+      # Dispatch every installer before using Ansible workers to wait for results.
+      async: 18000
+      poll: 0
+      register: job
+      changed_when: false
+      when: not ansible_check_mode
+
+    - name: Collect each installer result on its KVM host
+      delegate_to: "{{ kvm_host }}"
+      when: not ansible_check_mode
+      block:
+        - name: Wait for installation and first disk boot
+          ansible.builtin.async_status:
+            jid: "{{ job.ansible_job_id }}"
+          register: launch
+          until: launch is finished
+          retries: 1800
+          delay: 10
+          changed_when: "launch is finished and 'Already running' not in (launch.stdout_lines | default([]))"
+      always:
+        - name: Clear completed Ansible job records
+          ansible.builtin.async_status:
+            jid: "{{ job.ansible_job_id }}"
+            mode: cleanup
+          when: launch is finished
 
     - name: Wait for the installed OS to accept the key and run Python
       ansible.builtin.wait_for_connection:
