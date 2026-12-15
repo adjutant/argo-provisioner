@@ -8,58 +8,64 @@ layouts. Host-specific settings such as network bridges, storage pools, and
 libvirt connection URIs belong in configuration so that moving to another host
 doesn't require editing scripts.
 
-## Install a headless VM
+## Set up the cluster
 
-Run `installer/create.py` on the target x86-64 KVM host. It needs Python 3.11+,
-libvirt with `virsh` and `virt-xml-validate`, QEMU, `qemu-img`, `blkid`,
-`bsdtar`, GNU `cpio`, `xorriso` and `ssh-keygen`. Guests need internet access.
-Use one trusted ISO per inventory group in `<iso-pool-path>/<group>/` and a
-writable staging directory accessible to QEMU. The active, persistent libvirt network must
-already have one DHCP reservation matching each guest's name and IP.
-
-Each directory in [autoinstall](installer/autoinstall/) contains one OS recipe.
-Use the Arch and Gentoo minimal media, Ubuntu Server, Debian netinst, Fedora
-Everything netinst, openSUSE Leap offline and the four BSD installation CDs.
-The OpenBSD recipe targets 8.0 and downloads the signed set checksums.
+Run from the repository root with Ansible, the `ansible.posix` and
+`community.general` collections and the SSH identity for the guest administrator.
+The controller needs network access to the guests and the guests need internet
+access. Copy the public key once. Git ignores the copy.
 
 ```sh
 install -Dm644 ~/.ssh/id_ed25519.pub installer/inventory/id_ed25519.pub
-installer/create.py debian-core-01 --create --uri qemu:///system
+ansible-playbook -i installer/inventory.toml installer/setup.yml
 ```
 
-Replace the hostname with any entry from `installer/inventory.toml`.
-Defaults are 4 vCPUs, 8 GiB RAM and one sparse 64 GiB QCOW2 disk. Override them
-with `--cpus`, `--memory` and `--size`. To prepare media offline, omit
-`--create` and pass `--iso-dir` and `--directory` with a separate scratch path.
+This targets **all ten guests**. Append `--limit debian-core-01` to target one.
+Ansible installs one guest at a time, waits for root SSH and Python, then
+configures access and runs each OS's developer playbook. First contact uses
+SSH `accept-new` on the trusted guest network. Changed host keys are rejected.
 
-The inventory selects the `iso` and `vmpool01` directory pools. The launcher
-asks libvirt to create `<hostname>.qcow2` in the disk pool. Only installation
-files go in `/mnt/virt/vmi/<hostname>/`. Pool permissions stay unchanged.
+- `installer/install.yml` runs the OS installation stage only. It starts
+  matching stopped guests and skips running ones. It refuses mismatched
+  guests and existing disks without a domain.
+- `installer/configure.yml` reapplies access and developer tools over SSH
+  without creating or starting VMs.
+- `installer/access.yml` alone takes `-u root`. It creates the inventory
+  administrator and group, grants passwordless sudo and authorizes the key
+  for both root and the administrator.
 
-The launcher refuses an existing VM or guest directory. It creates a fresh
-disk, updates the live and saved DHCP reservation with libvirt's generated MAC,
-then boots the installer once. Keep the launcher running until it starts the
-installed disk. Each installer partitions and formats its VM's QCOW2 volume
-for the bootloader, root filesystem and any swap or other required partitions.
-Depending on the OS, `/boot` lives on the root filesystem or its own partition.
-Never run guest scripts on the host or attach installation media to a guest
-with data.
+## KVM host and storage
 
-## Initial guest access
+Configure the KVM host, connection, network and pools in
+[`installer/inventory.toml`](installer/inventory.toml). The default controller
+is also the KVM host. For a remote KVM host set `kvm_host` to its SSH destination
+and point `kvm_installer_dir` and `kvm_inventory_file` at the matching checkout
+and inventory there. Place the same public key in that checkout.
 
-Use Ansible with the `ansible.posix` and `community.general` collections.
-The installers enable root SSH key access and install Python. On OpenBSD,
-wait for the first boot package installation to finish. Run the playbook from
-the repository root, limiting it to the guest you just installed.
+The x86-64 KVM host needs Python 3.11+, libvirt, `virsh`, `virt-xml-validate`,
+QEMU, `blkid`, `bsdtar`, GNU `cpio`, `xorriso` and `ssh-keygen`. The active and
+persistent network must have one matching reservation per guest name and IP.
+The launcher updates both copies with the generated MAC before first boot.
 
-```sh
-ansible-playbook -i installer/inventory.toml installer/access.yml -u root --limit debian-core-01
-```
+| Location | Purpose |
+| --- | --- |
+| `iso` pool | One trusted ISO per OS in `/mnt/virt/iso/<group>/` |
+| `vmpool01` pool | One sparse `<hostname>.qcow2` per guest for boot, root and other partitions |
+| `/mnt/virt/vmi/<hostname>/` | Temporary files removed after Ansible verifies a fresh installation |
 
-The playbook creates the administrator and matching group specified in
-`installer/inventory.toml`, grants passwordless sudo and adds the key to
-both root and the administrator. It preserves existing keys and SSH daemon
-settings. Git ignores the local public key.
+Defaults are 4 vCPUs, 8 GiB RAM and 64 GiB per new VM. Override with
+`vm_cpus`, `vm_memory_mib` and `vm_disk_gib`. Pool ownership stays unchanged.
+
+The [per-OS installers](installer/autoinstall/) use Arch and Gentoo minimal
+media, Ubuntu Server, Debian netinst, Fedora Everything netinst, openSUSE Leap
+offline and the four BSD installation CDs. OpenBSD 8.0 downloads signed set
+checksums and installs Python on first boot. The guest scripts partition the
+whole virtual disk. Never run them on the host.
+
+For a standalone fresh installation on the KVM host, run
+`installer/create.py debian-core-01 --create --uri qemu:///system`.
+It leaves the staging directory for inspection. To prepare media offline,
+omit `--create` and pass `--iso-dir` and a separate scratch `--directory`.
 
 ## Developer tools
 

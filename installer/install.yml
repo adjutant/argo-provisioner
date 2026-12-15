@@ -1,0 +1,54 @@
+---
+- name: Install inventory guests one at a time
+  hosts: all
+  gather_facts: false
+  serial: 1
+  any_errors_fatal: true
+  vars:
+    launcher_dir: "{{ kvm_installer_dir | default(playbook_dir) }}"
+  tasks:
+    - name: Install a fresh guest or start a matching installed guest
+      delegate_to: "{{ kvm_host }}"
+      ansible.builtin.command:
+        argv:
+          - "{{ launcher_dir }}/create.py"
+          - "{{ inventory_hostname }}"
+          - --ensure
+          - --inventory
+          - "{{ kvm_inventory_file | default(inventory_file) }}"
+          - --uri
+          - "{{ kvm_uri }}"
+          - --network
+          - "{{ kvm_network }}"
+          - --pool
+          - "{{ kvm_disk_pool }}"
+          - --iso-pool
+          - "{{ kvm_iso_pool }}"
+          - --directory
+          - "{{ kvm_work_dir }}"
+          - --cpus
+          - "{{ vm_cpus | default(4) }}"
+          - --memory
+          - "{{ vm_memory_mib | default(8192) }}"
+          - --size
+          - "{{ vm_disk_gib | default(64) }}"
+      register: launch
+      changed_when: "'Already running' not in launch.stdout_lines"
+
+    - name: Wait for the installed OS to accept the key and run Python
+      ansible.builtin.wait_for_connection:
+        timeout: 1200
+        sleep: 10
+      vars:
+        ansible_user: root
+        ansible_ssh_extra_args: -o StrictHostKeyChecking=accept-new
+      when: not ansible_check_mode
+
+    - name: Remove only the staging directory created by this installation
+      delegate_to: "{{ kvm_host }}"
+      ansible.builtin.file:
+        path: "{{ kvm_work_dir }}/{{ inventory_hostname }}"
+        state: absent
+      when:
+        - not ansible_check_mode
+        - "('Created ' ~ inventory_hostname) in launch.stdout_lines"
