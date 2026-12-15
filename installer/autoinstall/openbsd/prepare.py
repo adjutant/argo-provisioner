@@ -29,6 +29,7 @@ def respond(fd):
         (b"(S)hell?", b"s"),
         (b"# ", b"mount -t cd9660 /dev/cd0a /mnt && cp /mnt/install.conf / && "
                  b"umount /mnt && /install -af /install.conf && "
+                 b"hostname -s > /mnt/etc/myname && "
                  b"echo 'pkg_add -I python%3' >> /mnt/etc/rc.firsttime && reboot"),
     ]:
         buf = b""
