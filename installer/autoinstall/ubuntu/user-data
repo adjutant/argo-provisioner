@@ -1,0 +1,25 @@
+#cloud-config
+autoinstall:
+  version: 1
+  locale: en_US.UTF-8
+  keyboard:
+    layout: us
+  storage:
+    layout:
+      name: direct
+      match:
+        path: /dev/vda
+  ssh:
+    install-server: true
+    allow-pw: false
+  packages: [python3]
+  user-data:
+    hostname: @HOST@
+    users: []
+    disable_root: false
+    ssh_pwauth: false
+  late-commands:
+    - install -d -m 700 /target/root/.ssh
+    - echo '@KEY@' > /target/root/.ssh/authorized_keys
+    - echo 'PermitRootLogin prohibit-password' > /target/etc/ssh/sshd_config.d/00-bootstrap.conf
+  shutdown: poweroff
