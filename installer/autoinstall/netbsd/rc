@@ -1,0 +1,40 @@
+#!/bin/sh
+set -e
+export PATH=/sbin:/bin:/usr/bin:/usr/sbin
+mount -t tmpfs tmpfs /tmp
+mount -t tmpfs tmpfs /var
+mount -t tmpfs -o union tmpfs /etc
+mkdir -p /var/run /var/db /var/tmp
+dhcpcd -4 -w vioif0
+gpt create ld0
+gpt add -a 1m -t ffs -l root ld0
+gpt biosboot -i 1 ld0
+newfs -O 2 /dev/rdk0
+installboot -o console=com0,speed=115200 /dev/rdk0 /usr/mdec/bootxx_ffsv2
+mount /dev/dk0 /mnt
+cd /mnt
+for set in kern-GENERIC modules base etc comp man misc text rescue; do
+    tar -xpf "/amd64/binary/sets/$set.tar.xz"
+done
+cp /usr/mdec/boot boot
+(cd dev && sh MAKEDEV all)
+echo 'NAME=root / ffs rw 1 1' > etc/fstab
+cat >> etc/rc.conf <<'RC'
+rc_configured=YES
+hostname="@HOST@"
+dhcpcd=YES
+sshd=YES
+RC
+mkdir -p -m 700 root/.ssh
+echo '@KEY@' > root/.ssh/authorized_keys
+echo 'PermitRootLogin prohibit-password' >> etc/ssh/sshd_config
+cp /etc/resolv.conf etc/resolv.conf
+chroot /mnt /usr/sbin/certctl rehash
+export PKG_PATH=https://cdn.netbsd.org/pub/pkgsrc/packages/NetBSD/amd64/11.1/All
+chroot /mnt /usr/sbin/pkg_add pkgin python314
+echo "$PKG_PATH" > usr/pkg/etc/pkgin/repositories.conf
+ln -sf python3.14 usr/pkg/bin/python3
+chroot /mnt /usr/pkg/bin/pkgin -y update
+cd /
+umount /mnt
+halt -p
