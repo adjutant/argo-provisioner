@@ -159,7 +159,7 @@ def main():
     parser.add_argument("--network", required=True)
     parser.add_argument("--uri", choices=["qemu:///system", "qemu:///session"])
     parser.add_argument("--cpus", type=int, default=4)
-    parser.add_argument("--memory", type=int, default=4096, help="MiB")
+    parser.add_argument("--memory", type=int, default=8192, help="MiB")
     parser.add_argument("--size", type=int, default=64, help="GiB")
     parser.add_argument("--create", action="store_true", help="define and start the VM")
     args = parser.parse_args()

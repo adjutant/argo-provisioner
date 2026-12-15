@@ -29,7 +29,7 @@ installer/create.py debian-core-01 --create --uri qemu:///system \
 ```
 
 Replace the hostname with any entry from `installer/inventory.toml`.
-Defaults are 4 vCPUs, 4096 MiB RAM and a sparse 64 GiB disk. Override them
+Defaults are 4 vCPUs, 8 GiB RAM and one sparse 64 GiB QCOW2 disk. Override them
 with `--cpus`, `--memory` and `--size`. Omit `--create` and use a separate
 scratch directory to prepare media and validate XML without changing libvirt.
 
