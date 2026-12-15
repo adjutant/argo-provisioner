@@ -4,6 +4,7 @@ dhclient vtnet0
 
 #!/bin/sh
 set -e
+pw usermod root -h -
 sysrc hostname="@HOST@" ifconfig_vtnet0="DHCP" sshd_enable="YES"
 echo 'console="comconsole"' >> /boot/loader.conf
 echo 'comconsole_speed="115200"' >> /boot/loader.conf
