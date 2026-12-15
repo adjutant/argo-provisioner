@@ -10,13 +10,13 @@ doesn't require editing scripts.
 
 ## Node Version Manager
 
-Use inventory groups matching the filenames in `group_vars/`. Install the
+Use inventory groups matching the filenames in `installer/group_vars/`. Install the
 guest's `os_packages` first. Arch Linux gets `nvm` from its package list.
 
 For the other nine groups, run the playbook as the intended SSH user.
 
 ```sh
-ansible-playbook -i inventory.ini nvm.yml
+ansible-playbook -i inventory.ini installer/nvm.yml
 ```
 
 The playbook installs or updates nvm in `~/.nvm` using the latest upstream
@@ -28,13 +28,13 @@ Install each guest's `os_packages` first. DragonFly BSD and OpenBSD use their
 native `rust` packages. FreeBSD provides `rustup-init` and NetBSD uses the
 upstream installer.
 
-Run `ansible-playbook -i inventory.ini rust.yml` as the intended SSH user
+Run `ansible-playbook -i inventory.ini installer/rust.yml` as the intended SSH user
 to install or update stable Rust on FreeBSD and NetBSD and set it as the
 user's default toolchain.
 
 ## uv
 
 Debian uses Astral's standalone installer. After installing the guest packages,
-run `ansible-playbook -i inventory.ini uv.yml` to install uv in the SSH user's
+run `ansible-playbook -i inventory.ini installer/uv.yml` to install uv in the SSH user's
 `~/.local/bin`. Use `uv self update` for upgrades. The other nine guests get
 uv from their OS packages.
