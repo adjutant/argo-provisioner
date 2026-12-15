@@ -82,13 +82,13 @@ class Media:
             "-o", seed, *files)
         self.cds.append(seed)
 
-    def remaster(self, files):
+    def remaster(self, files, *options):
         image = self.work / "boot.iso"
         maps = []
         for dest, source in files.items():
             maps.extend(["-map", source, dest, "-chown", "0", dest, "--"])
         run("xorriso", "-report_about", "WARNING", "-indev", self.iso,
-            "-outdev", image, *maps, "-boot_image", "any", "replay", "-end")
+            "-outdev", image, *options, *maps, "-boot_image", "any", "replay", "-end")
         self.cds = [image]
 
 
