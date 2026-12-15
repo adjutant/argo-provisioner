@@ -123,6 +123,8 @@ def domain(vm, args):
     nic = add(devices, "interface", type="network")
     add(nic, "source", network=args.network)
     add(nic, "model", type=vm.nic)
+    # Keep a local text console for live media (Arch starts its script on tty1).
+    add(add(devices, "video"), "model", type="vga")
     add(add(devices, "console", type="pty"), "target", type="serial", port="0")
     return root
 
@@ -185,6 +187,7 @@ def main():
         print(f"Prepared {xml} only")
         return
 
+    output(*virsh, "domxml-to-native", "qemu-argv", xml)
     run("qemu-img", "create", "-f", "qcow2", vm.disk, f"{args.size}G")
     run(*virsh, "define", xml, "--validate")
     assigned = ET.fromstring(output(*virsh, "dumpxml", vm.name, "--inactive"))
