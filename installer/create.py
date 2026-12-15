@@ -69,6 +69,9 @@ class Media:
                 self.render(source).replace(target)
                 target.chmod(0o755)
             with (self.work / "initrd").open("ab") as stream:
+                # Each uncompressed newc archive must start on a four-byte boundary.
+                stream.write(bytes(-stream.tell() % 4))
+                stream.flush()
                 run("cpio", "--quiet", "-o", "-H", "newc", "--owner=0:0",
                     cwd=self.work, input=("\n".join(extra) + "\n").encode(), stdout=stream)
         self.cmdline = cmdline + " console=tty0 console=ttyS0,115200n8"
