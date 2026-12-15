@@ -1,0 +1,33 @@
+---
+# OpenBSD 8.0
+# Include comp80 and man80. Base provides OpenSSH, LibreSSL and tmux.
+os_packages:
+  - openssl%3.5
+  - gnupg
+  - most
+  - nano
+  - htop
+  - terminus-font--
+  - bash-completion
+  - bat
+  - curl
+  - gdiff
+  - duf
+  - eza
+  - ncdu
+  - pigz
+  - git
+  - delta
+  - git-filter-repo
+  - git-lfs
+  - github-cli
+  - tig
+  - direnv
+  - uv
+
+# Available in the base system. Do not pass these commands to pkg_add or pkg.
+os_base_commands:
+  - man
+  - locate
+  - ktrace
+  - kdump

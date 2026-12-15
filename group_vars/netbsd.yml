@@ -1,0 +1,34 @@
+---
+# NetBSD 11.1 (11.0_2026Q3 packages)
+# Include the comp and man sets. Base provides OpenSSH and OpenSSL.
+os_packages:
+  - gnupg2
+  - most
+  - ov
+  - nano
+  - htop
+  - tmux
+  - terminus-font
+  - bash-completion
+  - bat
+  - curl
+  - diffutils
+  - etckeeper
+  - eza
+  - ncdu
+  - pigz
+  - git
+  - git-delta
+  - git-filter-repo
+  - git-lfs
+  - gh
+  - tig
+  - direnv
+  - py313-uv
+
+# Available in the base system. Do not pass these commands to pkg_add or pkg.
+os_base_commands:
+  - man
+  - locate
+  - ktrace
+  - kdump

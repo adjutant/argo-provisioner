@@ -1,0 +1,40 @@
+---
+# Ubuntu 26.10
+# Enable the official Universe component.
+os_packages:
+  - ubuntu-minimal
+  - ubuntu-standard
+  - build-essential
+  - openssh-client
+  - openssh-server
+  - openssl
+  - gnupg
+  - man-db
+  - manpages
+  - most
+  - nano
+  - htop
+  - gpm
+  - plocate
+  - tmux
+  - strace
+  - fonts-terminus
+  - bash-completion
+  - bat
+  - curl
+  - diffutils
+  - duf
+  - etckeeper
+  - eza
+  - ncdu
+  - pigz
+  - progress
+  - git
+  - git-delta
+  - git-filter-repo
+  - git-lfs
+  - gh
+  - tig
+  - rustup
+  - direnv
+  - uv

@@ -1,0 +1,40 @@
+---
+# Arch Linux rolling
+os_packages:
+  - base
+  - base-devel
+  - openssh
+  - openssl
+  - gnupg
+  - man-db
+  - man-pages
+  - most
+  - nano
+  - nano-syntax-highlighting
+  - htop
+  - gpm
+  - plocate
+  - tmux
+  - strace
+  - terminus-font
+  - bash-completion
+  - bat
+  - bat-extras
+  - curl
+  - diffutils
+  - duf
+  - etckeeper
+  - eza
+  - ncdu
+  - pigz
+  - progress
+  - git
+  - git-delta
+  - git-filter-repo
+  - git-lfs
+  - github-cli
+  - tig
+  - rustup
+  - nvm
+  - direnv
+  - uv

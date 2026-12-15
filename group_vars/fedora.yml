@@ -1,0 +1,41 @@
+---
+# Fedora 45
+# DNF group IDs are prefixed with @.
+os_packages:
+  - '@core'
+  - '@development-tools'
+  - '@c-development'
+  - openssh-clients
+  - openssh-server
+  - openssl
+  - gnupg2
+  - man-db
+  - man-pages
+  - most
+  - ov
+  - nano
+  - htop
+  - gpm
+  - plocate
+  - tmux
+  - strace
+  - terminus-fonts
+  - bash-completion
+  - bat
+  - curl
+  - diffutils
+  - duf
+  - etckeeper
+  - eza
+  - ncdu
+  - pigz
+  - progress
+  - git
+  - git-delta
+  - git-filter-repo
+  - git-lfs
+  - gh
+  - tig
+  - rustup
+  - direnv
+  - uv

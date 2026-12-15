@@ -1,0 +1,38 @@
+---
+# Gentoo rolling
+# Stage 3 supplies the base toolchain. Use a non-minimal nano build.
+os_packages:
+  - net-misc/openssh
+  - dev-libs/openssl
+  - app-crypt/gnupg
+  - sys-apps/man-db
+  - sys-apps/man-pages
+  - sys-apps/most
+  - app-editors/nano
+  - sys-process/htop
+  - sys-libs/gpm
+  - sys-apps/plocate
+  - app-misc/tmux
+  - dev-debug/strace
+  - media-fonts/terminus-font
+  - app-shells/bash-completion
+  - sys-apps/bat
+  - net-misc/curl
+  - sys-apps/diffutils
+  - sys-apps/etckeeper
+  - sys-apps/eza
+  - sys-fs/ncdu
+  - app-arch/pigz
+  - sys-apps/progress
+  - dev-vcs/git
+  - dev-util/git-delta
+  - dev-vcs/git-filter-repo
+  - dev-vcs/git-lfs
+  - dev-util/github-cli
+  - dev-vcs/tig
+  - dev-python/uv
+
+# These require explicit ~amd64 keywords. Keep them out of stable installs.
+os_testing_packages:
+  - sys-fs/duf
+  - dev-util/rustup

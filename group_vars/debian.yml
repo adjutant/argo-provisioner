@@ -1,0 +1,37 @@
+---
+# Debian 13.8 (trixie)
+# Select standard system utilities during installation.
+os_packages:
+  - build-essential
+  - openssh-client
+  - openssh-server
+  - openssl
+  - gnupg
+  - man-db
+  - manpages
+  - most
+  - nano
+  - htop
+  - gpm
+  - plocate
+  - tmux
+  - strace
+  - fonts-terminus
+  - bash-completion
+  - bat
+  - curl
+  - diffutils
+  - duf
+  - etckeeper
+  - eza
+  - ncdu
+  - pigz
+  - progress
+  - git
+  - git-delta
+  - git-filter-repo
+  - git-lfs
+  - gh
+  - tig
+  - rustup
+  - direnv

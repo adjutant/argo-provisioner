@@ -1,0 +1,38 @@
+---
+# openSUSE Leap 16.1
+os_packages:
+  - patterns-base-base
+  - patterns-devel-base-devel_basis
+  - openssh-clients
+  - openssh-server
+  - openssl
+  - gpg2
+  - man
+  - man-pages
+  - most
+  - nano
+  - htop
+  - gpm
+  - plocate
+  - tmux
+  - strace
+  - terminus-bitmap-fonts
+  - bash-completion
+  - bat
+  - curl
+  - diffutils
+  - duf
+  - etckeeper
+  - eza
+  - ncdu
+  - pigz
+  - progress
+  - git
+  - git-delta
+  - git-filter-repo
+  - git-lfs
+  - gh
+  - tig
+  - rustup
+  - direnv
+  - python313-uv

@@ -1,0 +1,35 @@
+---
+# FreeBSD 15.2 quarterly
+# Base includes the toolchain, OpenSSH and OpenSSL.
+os_packages:
+  - gnupg
+  - most
+  - ov
+  - nano
+  - htop
+  - tmux
+  - terminus-font
+  - bash-completion
+  - bat
+  - bat-extras
+  - curl
+  - diffutils
+  - duf
+  - eza
+  - ncdu
+  - pigz
+  - progress
+  - git
+  - git-delta
+  - git-filter-repo
+  - git-lfs
+  - gh
+  - tig
+  - direnv
+  - uv
+
+# Available in the base system. Do not pass these commands to pkg_add or pkg.
+os_base_commands:
+  - man
+  - locate
+  - truss
