@@ -36,8 +36,11 @@ scratch directory to prepare media and validate XML without changing libvirt.
 The launcher refuses an existing VM or guest directory. It creates a fresh
 disk, updates the live and saved DHCP reservation with libvirt's generated MAC,
 then boots the installer once. Keep the launcher running until it starts the
-installed disk. The recipes partition the entire guest disk. Never run their
-guest scripts on the host or attach installation media to a guest with data.
+installed disk. Each installer partitions and formats its VM's `root.qcow2`
+for the bootloader, root filesystem and any swap or other required partitions.
+Depending on the OS, `/boot` lives on the root filesystem or its own partition.
+Never run guest scripts on the host or attach installation media to a guest
+with data.
 
 ## Initial guest access
 
