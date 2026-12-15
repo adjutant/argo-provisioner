@@ -4,14 +4,12 @@
 os_packages:
   - gnupg
   - most
-  - ov
   - nano
   - htop
   - tmux
   - terminus-font
   - bash-completion
   - bat
-  - bat-extras
   - curl
   - diffutils
   - duf
@@ -23,7 +21,6 @@ os_packages:
   - git-delta
   - git-filter-repo
   - git-lfs
-  - gh
   - tig
   - direnv
   - uv

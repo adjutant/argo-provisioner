@@ -4,7 +4,6 @@
 os_packages:
   - gnupg2
   - most
-  - ov
   - nano
   - htop
   - tmux
@@ -21,7 +20,6 @@ os_packages:
   - git-delta
   - git-filter-repo
   - git-lfs
-  - gh
   - tig
   - direnv
   - py313-uv

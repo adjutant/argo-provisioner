@@ -9,7 +9,6 @@ os_packages:
   - sys-apps/most
   - app-editors/nano
   - sys-process/htop
-  - sys-libs/gpm
   - sys-apps/plocate
   - app-misc/tmux
   - dev-debug/strace
@@ -27,7 +26,6 @@ os_packages:
   - dev-util/git-delta
   - dev-vcs/git-filter-repo
   - dev-vcs/git-lfs
-  - dev-util/github-cli
   - dev-vcs/tig
   - dev-python/uv
 

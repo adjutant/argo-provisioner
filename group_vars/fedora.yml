@@ -12,10 +12,8 @@ os_packages:
   - man-db
   - man-pages
   - most
-  - ov
   - nano
   - htop
-  - gpm
   - plocate
   - tmux
   - strace
@@ -34,7 +32,6 @@ os_packages:
   - git-delta
   - git-filter-repo
   - git-lfs
-  - gh
   - tig
   - rustup
   - direnv

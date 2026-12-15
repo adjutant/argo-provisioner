@@ -20,7 +20,6 @@ os_packages:
   - delta
   - git-filter-repo
   - git-lfs
-  - github-cli
   - tig
   - direnv
   - uv

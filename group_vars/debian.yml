@@ -12,7 +12,6 @@ os_packages:
   - most
   - nano
   - htop
-  - gpm
   - plocate
   - tmux
   - strace
@@ -31,7 +30,6 @@ os_packages:
   - git-delta
   - git-filter-repo
   - git-lfs
-  - gh
   - tig
   - rustup
   - direnv
