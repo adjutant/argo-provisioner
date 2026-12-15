@@ -83,3 +83,25 @@ class ParallelProvisioningTest(unittest.TestCase):
         self.assertIn("simulated access failure", result.stdout)
         self.assertEqual([p.stem for p in self.root.glob("*.started")], ["gentoo"])
         self.assertTrue((self.root / "gentoo.done").exists(), result.stdout)
+
+    def test_standalone_commands_do_not_wait_for_slow_guests(self):
+        for action, play in (("install", "install"), ("access", "access"), ("shutdown", "power")):
+            with self.subTest(action=action):
+                # Retain the play settings, replacing all operational tasks.
+                path = Path("installer") / (play + ".yml")
+                header, tasks = (ROOT / path).read_text().split("  tasks:\n", 1)
+                self.assertTrue(tasks)
+                (self.root / path).write_text(header + """  tasks:
+    - ansible.builtin.assert:
+        that: ansible_forks >= ansible_play_hosts_all | length
+    - ansible.builtin.wait_for:
+        path: "{{ playbook_dir }}/{{ ansible_play_name }}.ready"
+        timeout: 10
+      when: inventory_hostname == 'mock-gentoo'
+    - ansible.builtin.file:
+        path: "{{ playbook_dir }}/{{ ansible_play_name }}.ready"
+        state: touch
+      when: inventory_hostname == 'mock-archlinux'
+""")
+                result = self.launch(action, "-e", "ansible_become=false")
+                self.assertEqual(result.returncode, 0, result.stdout)

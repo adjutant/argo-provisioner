@@ -2,6 +2,6 @@
 - name: Install selected inventory guests in parallel
   hosts: all
   gather_facts: false
-  strategy: linear
+  strategy: free
   tasks:
     - ansible.builtin.import_tasks: tasks/install.yml

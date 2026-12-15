@@ -28,7 +28,7 @@
           - "{{ vm_memory_mib | default(8192) }}"
           - --size
           - "{{ vm_disk_gib | default(64) }}"
-      # Dispatch every installer before using Ansible workers to wait for results.
+      # Let each guest poll its own installer without waiting for the others.
       async: 18000
       poll: 0
       register: job

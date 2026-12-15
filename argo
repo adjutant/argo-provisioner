@@ -2,16 +2,19 @@
 set -eu
 cd "$(dirname "$0")"
 case "${1:-}" in
-    setup|install|configure) playbook=$1 ;;
+    setup|install|access|configure) playbook=$1 ;;
     status|start|shutdown) playbook=power ;;
-    *) echo "Usage: ./argo {setup|install|configure|status|start|shutdown} [Ansible options]" >&2; exit 2 ;;
+    *) echo "Usage: ./argo {setup|install|access|configure|status|start|shutdown} [Ansible options]" >&2; exit 2 ;;
 esac
 action=$1
 shift
 if [ "$playbook" = power ]; then
     set -- "$@" -e "operation=$action"
-elif [ -z "${ANSIBLE_FORKS:-}" ]; then
-    # A slow package build must not occupy another guest's worker.
+elif [ "$playbook" = access ]; then
+    set -- -u root "$@"
+fi
+if [ -z "${ANSIBLE_FORKS:-}" ]; then
+    # Give each inventory guest a worker, including for power operations.
     ANSIBLE_FORKS=$(python3 -c '
 import tomllib
 with open("installer/inventory.toml", "rb") as inventory:

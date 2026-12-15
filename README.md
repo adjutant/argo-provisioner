@@ -36,8 +36,9 @@ as soon as its own previous step succeeds. A slow build or a failed task on
 one guest leaves the others free to continue. Failures still make the run
 exit with a nonzero status.
 
-The launcher defaults to one Ansible worker per inventory guest. Override
-with `--forks` or `ANSIBLE_FORKS`. Use `--limit debian-core-01` to target
+All `./argo` commands default to one Ansible worker per inventory guest.
+Direct `ansible-playbook` invocations use Ansible's own worker settings.
+Override with `--forks` or `ANSIBLE_FORKS`. Use `--limit debian-core-01` to target
 one guest or a comma-separated list for a subset. First contact uses SSH
 `accept-new` on the trusted guest network. Changed host keys are rejected.
 
@@ -46,7 +47,7 @@ one guest or a comma-separated list for a subset. First contact uses SSH
   guests and existing disks without a domain.
 - `./argo configure` reapplies access and developer tools in parallel over SSH
   without creating or starting VMs.
-- `installer/access.yml` alone takes `-u root`. It creates the inventory
+- `./argo access` connects as root by default. It creates the inventory
   administrator and group, grants passwordless sudo and authorizes the key
   for both root and the administrator.
 

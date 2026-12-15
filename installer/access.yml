@@ -3,5 +3,6 @@
   hosts: all
   become: true
   gather_facts: false
+  strategy: free
   tasks:
     - ansible.builtin.import_tasks: tasks/access.yml

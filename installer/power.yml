@@ -2,6 +2,7 @@
 - name: Manage existing inventory guests
   hosts: all
   gather_facts: false
+  strategy: free
   environment:
     LC_ALL: C
   vars:
