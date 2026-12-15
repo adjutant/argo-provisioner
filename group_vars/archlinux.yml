@@ -24,7 +24,6 @@ os_packages:
   - eza
   - ncdu
   - pigz
-  - progress
   - git
   - git-delta
   - git-filter-repo

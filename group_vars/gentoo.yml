@@ -21,7 +21,6 @@ os_packages:
   - sys-apps/eza
   - sys-fs/ncdu
   - app-arch/pigz
-  - sys-apps/progress
   - dev-vcs/git
   - dev-util/git-delta
   - dev-vcs/git-filter-repo
