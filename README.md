@@ -25,33 +25,43 @@ The playbook creates the administrator and matching group specified in
 both root and the administrator. It preserves existing keys and SSH daemon
 settings. Git ignores the local public key.
 
-## Node Version Manager
+## Developer tools
 
-Use inventory groups matching the filenames in `installer/group_vars/`. Install the
-guest's `os_packages` first. Arch Linux gets `nvm` from its package list.
-
-For the other nine groups, run the playbook as the intended SSH user.
+After initial access, run the playbook for the desired guest. Each playbook
+targets its own inventory group and installs its own `os_packages` with sudo.
+The remaining tasks run as the configured administrator.
 
 ```sh
-ansible-playbook -i installer/inventory.toml installer/nvm.yml
+ansible-playbook -i installer/inventory.toml installer/debian.yml
 ```
 
-The playbook installs or updates nvm in `~/.nvm` using the latest upstream
-release. It leaves Node.js version selection to the user.
+| Guest | Playbook |
+| --- | --- |
+| archlinux-core-01 | [`archlinux.yml`](installer/archlinux.yml) |
+| debian-core-01 | [`debian.yml`](installer/debian.yml) |
+| dragonflybsd-core-01 | [`dragonflybsd.yml`](installer/dragonflybsd.yml) |
+| fedora-core-01 | [`fedora.yml`](installer/fedora.yml) |
+| freebsd-core-01 | [`freebsd.yml`](installer/freebsd.yml) |
+| gentoo-core-01 | [`gentoo.yml`](installer/gentoo.yml) |
+| netbsd-core-01 | [`netbsd.yml`](installer/netbsd.yml) |
+| openbsd-core-01 | [`openbsd.yml`](installer/openbsd.yml) |
+| opensuse-core-01 | [`opensuse.yml`](installer/opensuse.yml) |
+| ubuntu-core-01 | [`ubuntu.yml`](installer/ubuntu.yml) |
 
-## Rust on BSD
+Use current package indexes and the installation prerequisites in the guest's
+`installer/group_vars/` file. Add `--tags packages` for packages alone.
 
-Install each guest's `os_packages` first. DragonFly BSD and OpenBSD use their
-native `rust` packages. FreeBSD provides `rustup-init` and NetBSD uses the
-upstream installer.
+- Linux uses nvm for Node.js LTS and uv for managed Python. BSD uses native
+  Node.js, npm and Python with nvm set to `system`.
+- Rustup tracks stable Rust, including an upstream bootstrap on Gentoo and
+  NetBSD. OpenBSD and DragonFly use native Rust.
+- Go uses automatic toolchain selection. C and C++ use native compilers.
+  Java uses JDK 25 except on NetBSD, which uses JDK 21.
 
-Run `ansible-playbook -i installer/inventory.toml installer/rust.yml` as the intended SSH user
-to install or update stable Rust on FreeBSD and NetBSD and set it as the
-user's default toolchain.
+The playbooks configure `~/.bashrc` and check tool versions. Open a new Bash
+session after provisioning. Package versions depend on the guest repositories.
 
-## uv
-
-Debian uses Astral's standalone installer. After installing the guest packages,
-run `ansible-playbook -i installer/inventory.toml installer/uv.yml` to install uv in the SSH user's
-`~/.local/bin`. Use `uv self update` for upgrades. The other nine guests get
-uv from their OS packages.
+For a trusted TypeScript checkout on the guest, pass
+`-e typescript_project=/path/to/project`. This runs `npm ci --include=dev`
+when `node_modules` is absent and checks the project's local `tsc`. The
+project must include a lockfile and a TypeScript dependency.
