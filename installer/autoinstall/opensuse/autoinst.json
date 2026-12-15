@@ -1,0 +1,10 @@
+{
+  "product": {"id": "openSUSE_Leap"},
+  "hostname": {"static": "@HOST@"},
+  "access": {"ssh": "enabled"},
+  "root": {"sshPublicKey": "@KEY@"},
+  "software": {
+    "patterns": ["enhanced_base"],
+    "packages": ["openssh-server", "python3"]
+  }
+}
