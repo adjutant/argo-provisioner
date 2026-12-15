@@ -1,0 +1,4 @@
+#!/bin/sh
+mkdir -p /tmp/bsdinstall_etc
+export TERM=vt100
+bsdinstall script /etc/installerconfig && shutdown -p now

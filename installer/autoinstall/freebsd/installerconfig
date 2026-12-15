@@ -1,0 +1,14 @@
+PARTITIONS="vtbd0 GPT { auto freebsd-ufs / }"
+export COMPONENTS="base"
+dhclient vtnet0
+
+#!/bin/sh
+set -e
+sysrc hostname="@HOST@" ifconfig_vtnet0="DHCP" sshd_enable="YES"
+echo 'console="comconsole"' >> /boot/loader.conf
+echo 'comconsole_speed="115200"' >> /boot/loader.conf
+mkdir -m 700 -p /root/.ssh
+echo '@KEY@' > /root/.ssh/authorized_keys
+echo 'PermitRootLogin prohibit-password' >> /etc/ssh/sshd_config
+env ASSUME_ALWAYS_YES=yes pkg install -y python315
+ln -sf /usr/local/bin/python3.15 /usr/local/bin/python3
