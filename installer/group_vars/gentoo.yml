@@ -34,7 +34,6 @@ os_packages:
   - dev-lang/go
   - dev-python/uv
 
-# These require explicit ~amd64 keywords. Keep them out of stable installs.
+# duf requires an explicit ~amd64 keyword.
 os_testing_packages:
   - sys-fs/duf
-  - dev-util/rustup

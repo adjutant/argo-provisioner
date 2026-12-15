@@ -1,0 +1,173 @@
+---
+- name: Provision the debian development environment
+  hosts: debian
+  remote_user: "{{ admin_user }}"
+  become: false
+  gather_facts: false
+  vars:
+    build_env: |
+      export JAVA_HOME="/usr/lib/jvm/java-25-openjdk-amd64"
+      export PATH="$HOME/.local/bin:$JAVA_HOME/bin:$PATH"
+    node_env: |
+      export NVM_DIR="$HOME/.nvm"
+      . "$NVM_DIR/nvm.sh"
+  tasks:
+    - name: Check the SSH account before installing user tools
+      ansible.builtin.command: id -un
+      register: login
+      changed_when: false
+      check_mode: false
+      failed_when: login.stdout != admin_user or login.stdout == 'root'
+
+    - name: Install guest packages
+      become: true
+      ansible.builtin.apt:
+        name: "{{ os_packages }}"
+        state: present
+        cache_valid_time: 3600
+      tags: packages
+
+    - name: Install uv from Astral
+      ansible.builtin.command:
+        cmd: bash
+        stdin: |
+          set -eo pipefail
+          export UV_INSTALL_DIR="$HOME/.local/bin"
+          curl --proto '=https' --tlsv1.2 -fsSL https://astral.sh/uv/install.sh | sh
+        creates: ~/.local/bin/uv
+
+    - name: Install the latest stable Python available to uv
+      ansible.builtin.command:
+        cmd: bash
+        stdin: |
+          set -eo pipefail
+          {{ build_env }}
+          uv python install --default --upgrade 3
+      register: result
+      changed_when: "'Installed Python' in result.stderr or ' + ' in result.stderr"
+
+    - name: Install or update stable Rust and select it by default
+      ansible.builtin.command:
+        cmd: bash
+        stdin: |
+          set -eo pipefail
+          {{ build_env }}
+          rustup update stable --no-self-update
+          if ! rustup toolchain list | grep -Eq '^stable-[^ ]+ .*default'; then
+            rustup default stable
+            echo selected
+          fi
+      register: result
+      changed_when: "'unchanged' not in result.stdout or 'selected' in result.stdout_lines"
+
+    - name: Resolve the latest nvm release
+      ansible.builtin.uri:
+        url: https://api.github.com/repos/nvm-sh/nvm/releases/latest
+      delegate_to: localhost
+      register: release
+      failed_when: release.json.tag_name | default('') is not match('^v[0-9]+[.][0-9]+[.][0-9]+$')
+      when: not ansible_check_mode
+
+    - name: Install or update nvm for the login account
+      ansible.builtin.command:
+        cmd: bash
+        stdin: |
+          set -eo pipefail
+          export NVM_DIR="$HOME/.nvm"
+          export NVM_INSTALL_VERSION="{{ release.json.tag_name }}"
+          export PROFILE=/dev/null
+          if [[ -s "$NVM_DIR/nvm.sh" ]]; then
+            . "$NVM_DIR/nvm.sh" --no-use
+            if [[ "v$(nvm --version)" == "$NVM_INSTALL_VERSION" ]]; then exit 0; fi
+          fi
+          curl -fsSL "https://raw.githubusercontent.com/nvm-sh/nvm/$NVM_INSTALL_VERSION/install.sh" | bash
+          . "$NVM_DIR/nvm.sh" --no-use
+          [[ "v$(nvm --version)" == "$NVM_INSTALL_VERSION" ]]
+          echo installed
+      register: result
+      changed_when: "'installed' in result.stdout_lines"
+      when: not ansible_check_mode
+
+    - name: Install Node.js LTS with npm and select it by default
+      ansible.builtin.command:
+        cmd: bash
+        stdin: |
+          set -eo pipefail
+          {{ build_env }}
+          {{ node_env }}
+          target=$(nvm version-remote --lts)
+          [[ "$target" == v[0-9]* ]]
+          if [[ "$(nvm version "$target")" != "$target" ]]; then
+            nvm install "$target"
+            echo installed
+          fi
+          if [[ "$(nvm version default)" != "$target" ]]; then
+            nvm alias default "$target"
+            echo selected
+          fi
+      register: result
+      changed_when: "'installed' in result.stdout_lines or 'selected' in result.stdout_lines"
+
+    - name: Enable automatic Go toolchain selection
+      ansible.builtin.command:
+        cmd: bash
+        stdin: |
+          set -eo pipefail
+          {{ build_env }}
+          if [[ "$(go env GOTOOLCHAIN)" != auto ]]; then
+            go env -w GOTOOLCHAIN=auto
+            echo configured
+          fi
+      register: result
+      changed_when: "'configured' in result.stdout_lines"
+
+    - name: Load user tools in interactive Bash sessions
+      ansible.builtin.blockinfile:
+        path: ~/.bashrc
+        create: true
+        marker: "# {mark} Argo development environment"
+        block: |
+          {{ build_env }}
+          {{ node_env }}
+
+    - name: Verify native compilers, build tools and language runtimes
+      ansible.builtin.command:
+        cmd: bash
+        stdin: |
+          set -eo pipefail
+          {{ build_env }}
+          {{ node_env }}
+          cc --version
+          c++ --version
+          make --version
+          cmake --version
+          ninja --version
+          pkg-config --version
+          java -version
+          javac -version
+          mvn --version
+          rustc --version
+          cargo --version
+          uv --version
+          python3 --version
+          go version
+          node --version
+          npm --version
+      changed_when: false
+
+    - name: Install locked dependencies for an optional TypeScript checkout
+      ansible.builtin.command:
+        cmd: bash
+        chdir: "{{ typescript_project }}"
+        stdin: |
+          set -eo pipefail
+          {{ build_env }}
+          {{ node_env }}
+          if [[ ! -e node_modules ]]; then
+            npm ci --include=dev
+            echo installed
+          fi
+          ./node_modules/.bin/tsc --version
+      when: typescript_project is defined
+      register: project
+      changed_when: "'installed' in project.stdout_lines"
