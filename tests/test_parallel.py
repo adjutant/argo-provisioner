@@ -1,0 +1,85 @@
+"""Exercise the real launcher and dispatch playbooks with local-only stand-ins."""
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import tomllib
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class ParallelProvisioningTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        installer = self.root / "installer"
+        development = installer / "tasks/development"
+        development.mkdir(parents=True)
+        for path in ("argo", "installer/setup.yml", "installer/configure.yml",
+                     "installer/tasks/configure.yml"):
+            shutil.copy(ROOT / path, self.root / path)
+
+        # No real inventory, guest tasks, keys or VM launcher in the fixture.
+        groups = tomllib.loads((ROOT / "installer/inventory.toml").read_text())
+        inventory = ['[all.vars]', 'ansible_connection = "local"', 'admin_user = "fixture"']
+        self.groups = {group for group in groups if "hosts" in groups[group]}
+        for group in sorted(self.groups):
+            inventory.extend([f"[{group}.hosts]", f"mock-{group} = {{}}"])
+            (development / f"{group}.yml").write_text(f"""
+- name: Mock {group} packages
+  ansible.builtin.shell: |
+    cd "{{{{ playbook_dir }}}}/.." || exit 1
+    test "{{{{ inventory_hostname }}}}" = mock-{group} || exit 1
+    test "{{{{ ansible_user }}}}" = fixture || exit 1
+    touch {group}.started
+    for i in $(seq 1 80); do
+      set -- *.started
+      if [ "$#" -eq "{{{{ expected | default(ansible_play_hosts_all | length) }}}}" ]; then
+        touch {group}.done && exit 0
+      fi
+      sleep 0.25
+    done
+    exit 1
+  tags: packages
+""")
+        (installer / "inventory.toml").write_text("\n".join(inventory))
+        (installer / "tasks/install.yml").write_text("""
+- name: Hold one OS installation until a different guest starts packages
+  ansible.builtin.wait_for:
+    path: "{{ playbook_dir }}/../archlinux.started"
+    timeout: 15
+  when: inventory_hostname == 'mock-gentoo'
+""")
+        (installer / "tasks/access.yml").write_text("""
+- ansible.builtin.assert:
+    that: ansible_user == 'root'
+
+- name: Simulate an isolated access failure
+  ansible.builtin.fail:
+    msg: simulated access failure
+  when: inventory_hostname == (failed_guest | default(''))
+""")
+
+    def launch(self, *args):
+        env = dict(os.environ, ANSIBLE_NOCOWS="1", UV_OFFLINE="1")
+        env.pop("ANSIBLE_FORKS", None)
+        return subprocess.run(["./argo", *args], cwd=self.root, env=env, timeout=60,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+
+    def test_all_package_jobs_overlap_across_os_groups(self):
+        result = self.launch("setup")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual({p.stem for p in self.root.glob("*.done")}, self.groups)
+
+    def test_configure_limits_and_failure_isolation(self):
+        # A failed host must never reach packages. Let the surviving host finish alone.
+        result = self.launch("configure", "--limit", "mock-gentoo,mock-debian",
+                             "-e", "failed_guest=mock-debian expected=1")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("simulated access failure", result.stdout)
+        self.assertEqual([p.stem for p in self.root.glob("*.started")], ["gentoo"])
+        self.assertTrue((self.root / "gentoo.done").exists(), result.stdout)

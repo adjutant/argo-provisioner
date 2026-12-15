@@ -12,7 +12,8 @@ doesn't require editing scripts.
 
 Run from the repository root with the SSH identity for the guests.
 `./argo` uses `ansible-playbook` from your PATH or runs Ansible through
-`uv`. A system installation needs `ansible.posix` and `community.general`.
+`uv`. The launcher uses Python 3.11+ to count inventory guests.
+A system installation needs `ansible.posix` and `community.general`.
 The controller needs network access to the guests and the guests need internet
 access. Install `mkpasswd` (from `whois`) on the controller. Copy the public key
 and save the administrator's console password once. Git ignores both files.
@@ -29,17 +30,21 @@ New administrator accounts use this password for console login. SSH requires
 a public key. Existing passwords are preserved unless you pass
 `-e reset_admin_password=true` to `./argo configure` or `./argo setup`.
 
-Both `setup` and `install` launch **all selected OS installers in parallel**.
-The ten default guests total 80 GiB of RAM plus host overhead. Use
-`--limit debian-core-01` to target one guest or a comma-separated list for a subset.
-Ansible waits for root SSH and Python. The setup playbook then configures
-access and runs each OS's developer playbook in sequence. First contact uses
-SSH `accept-new` on the trusted guest network. Changed host keys are rejected.
+`./argo setup` runs **all selected guests in parallel**. Each guest proceeds
+from OS installation to SSH readiness, access, packages and developer tools
+as soon as its own previous step succeeds. A slow build or a failed task on
+one guest leaves the others free to continue. Failures still make the run
+exit with a nonzero status.
+
+The launcher defaults to one Ansible worker per inventory guest. Override
+with `--forks` or `ANSIBLE_FORKS`. Use `--limit debian-core-01` to target
+one guest or a comma-separated list for a subset. First contact uses SSH
+`accept-new` on the trusted guest network. Changed host keys are rejected.
 
 - `./argo install` runs the OS installation stage only. It starts
   matching stopped guests and skips running ones. It refuses mismatched
   guests and existing disks without a domain.
-- `./argo configure` reapplies access and developer tools over SSH
+- `./argo configure` reapplies access and developer tools in parallel over SSH
   without creating or starting VMs.
 - `installer/access.yml` alone takes `-u root`. It creates the inventory
   administrator and group, grants passwordless sudo and authorizes the key

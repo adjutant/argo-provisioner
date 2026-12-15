@@ -1,16 +1,7 @@
 ---
-- ansible.builtin.import_playbook: access.yml
-  vars:
-    ansible_user: root
-    ansible_become: false
-
-- ansible.builtin.import_playbook: archlinux.yml
-- ansible.builtin.import_playbook: gentoo.yml
-- ansible.builtin.import_playbook: ubuntu.yml
-- ansible.builtin.import_playbook: debian.yml
-- ansible.builtin.import_playbook: fedora.yml
-- ansible.builtin.import_playbook: opensuse.yml
-- ansible.builtin.import_playbook: freebsd.yml
-- ansible.builtin.import_playbook: dragonflybsd.yml
-- ansible.builtin.import_playbook: netbsd.yml
-- ansible.builtin.import_playbook: openbsd.yml
+- name: Configure each guest independently
+  hosts: all
+  gather_facts: false
+  strategy: free
+  tasks:
+    - ansible.builtin.import_tasks: tasks/configure.yml

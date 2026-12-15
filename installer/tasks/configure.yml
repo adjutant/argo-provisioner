@@ -1,0 +1,21 @@
+---
+- name: Require one OS group per guest
+  ansible.builtin.assert:
+    that:
+      - group_names | length == 1
+      - group_names[0] is match('^[a-z]+$')
+    quiet: true
+  tags: always
+
+- ansible.builtin.import_tasks: access.yml
+  vars:
+    ansible_user: root
+    ansible_become: false
+
+- name: Run this guest's development tasks as its administrator
+  ansible.builtin.include_tasks:
+    file: "development/{{ group_names[0] }}.yml"
+    apply:
+      remote_user: "{{ admin_user }}"
+      become: false
+  tags: always

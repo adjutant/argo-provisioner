@@ -1,3 +1,8 @@
 ---
-- ansible.builtin.import_playbook: install.yml
-- ansible.builtin.import_playbook: configure.yml
+- name: Install and provision each guest independently
+  hosts: all
+  gather_facts: false
+  strategy: free
+  tasks:
+    - ansible.builtin.import_tasks: tasks/install.yml
+    - ansible.builtin.import_tasks: tasks/configure.yml

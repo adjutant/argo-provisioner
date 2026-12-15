@@ -10,6 +10,15 @@ action=$1
 shift
 if [ "$playbook" = power ]; then
     set -- "$@" -e "operation=$action"
+elif [ -z "${ANSIBLE_FORKS:-}" ]; then
+    # A slow package build must not occupy another guest's worker.
+    ANSIBLE_FORKS=$(python3 -c '
+import tomllib
+with open("installer/inventory.toml", "rb") as inventory:
+    groups = tomllib.load(inventory)
+print(max(1, sum(len(group.get("hosts", {})) for group in groups.values())))
+')
+    export ANSIBLE_FORKS
 fi
 set -- ansible-playbook -i installer/inventory.toml "installer/$playbook.yml" "$@"
 if command -v ansible-playbook >/dev/null; then
