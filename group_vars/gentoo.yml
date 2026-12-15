@@ -25,6 +25,7 @@ os_packages:
   - dev-vcs/git-filter-repo
   - dev-vcs/git-lfs
   - dev-vcs/tig
+  - dev-lang/go
   - dev-python/uv
 
 # These require explicit ~amd64 keywords. Keep them out of stable installs.

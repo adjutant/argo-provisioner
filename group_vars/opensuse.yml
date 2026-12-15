@@ -29,6 +29,7 @@ os_packages:
   - git-filter-repo
   - git-lfs
   - tig
+  - go
   - rustup
   - direnv
   - python313-uv
