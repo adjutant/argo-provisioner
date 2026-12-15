@@ -1,0 +1,71 @@
+---
+- name: Manage existing inventory guests
+  hosts: all
+  gather_facts: false
+  environment:
+    LC_ALL: C
+  vars:
+    operation: status
+    virsh: [virsh, -c, "{{ kvm_uri }}"]
+  tasks:
+    - name: Check the requested operation
+      ansible.builtin.assert:
+        that:
+          - operation in ['status', 'start', 'shutdown']
+          - inventory_hostname is match('^[a-z][a-z0-9-]{0,62}$')
+        quiet: true
+
+    - name: Manage guest power on its KVM host
+      delegate_to: "{{ kvm_host }}"
+      block:
+        - name: List defined guests
+          ansible.builtin.command:
+            argv: "{{ virsh + ['list', '--all', '--name'] }}"
+          register: guests
+          changed_when: false
+          check_mode: false
+
+        - name: Read current state
+          ansible.builtin.command:
+            argv: "{{ virsh + ['domstate', inventory_hostname] }}"
+          when: inventory_hostname in guests.stdout_lines
+          register: current
+          changed_when: false
+          check_mode: false
+
+        - name: Show guest state
+          ansible.builtin.debug:
+            msg: "{{ inventory_hostname }} on {{ kvm_host }} is {{ current.stdout | default('absent') }}"
+
+        - name: Change power only for an installed guest
+          when: operation != 'status'
+          block:
+            - name: Check domain and reject attached installers or unexpected disks
+              ansible.builtin.command:
+                argv: "{{ virsh + ['dumpxml', inventory_hostname] }}"
+              register: domain
+              changed_when: false
+              check_mode: false
+              failed_when: >-
+                domain.rc != 0 or
+                current.stdout | default('absent') not in ['running', 'shut off'] or
+                ("pool='" ~ kvm_disk_pool ~ "'") not in domain.stdout or
+                ("volume='" ~ inventory_hostname ~ ".qcow2'") not in domain.stdout or
+                '<kernel>' in domain.stdout or "device='cdrom'" in domain.stdout
+
+            - name: Request the new state
+              ansible.builtin.command:
+                argv: "{{ virsh + [operation, inventory_hostname] }}"
+              when: current.stdout != desired
+              vars:
+                desired: "{{ 'running' if operation == 'start' else 'shut off' }}"
+
+            - name: Wait for libvirt to confirm the state
+              ansible.builtin.command:
+                argv: "{{ virsh + ['domstate', inventory_hostname] }}"
+              register: result
+              changed_when: false
+              until: result.stdout == ('running' if operation == 'start' else 'shut off')
+              retries: 60
+              delay: 5
+              when: not ansible_check_mode

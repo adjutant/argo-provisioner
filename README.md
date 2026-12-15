@@ -34,6 +34,17 @@ SSH `accept-new` on the trusted guest network. Changed host keys are rejected.
   administrator and group, grants passwordless sudo and authorizes the key
   for both root and the administrator.
 
+## Guest power
+
+```sh
+ansible-playbook -i installer/inventory.toml installer/power.yml
+ansible-playbook -i installer/inventory.toml installer/power.yml --limit debian-core-01 -e operation=start
+ansible-playbook -i installer/inventory.toml installer/power.yml --limit debian-core-01 -e operation=shutdown
+```
+
+The default operation reports status. Shutdown waits up to five minutes for
+a graceful stop. Power operations never create guests or force a power cut.
+
 ## KVM host and storage
 
 Configure the KVM host, connection, network and pools in
