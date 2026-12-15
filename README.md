@@ -14,12 +14,20 @@ Run from the repository root with the SSH identity for the guests.
 `./argo` uses `ansible-playbook` from your PATH or runs Ansible through
 `uv`. A system installation needs `ansible.posix` and `community.general`.
 The controller needs network access to the guests and the guests need internet
-access. Copy the public key once. Git ignores the copy.
+access. Install `mkpasswd` (from `whois`) on the controller. Copy the public key
+and save the administrator's console password once. Git ignores both files.
 
 ```sh
 install -Dm644 ~/.ssh/id_ed25519.pub installer/inventory/id_ed25519.pub
+read -rsp 'Console password: ' password && echo
+(umask 077 && printf '%s\n' "$password" > installer/inventory/admin_password)
+unset password
 ./argo setup
 ```
+
+New administrator accounts use this password for console login. SSH requires
+a public key. Existing passwords are preserved unless you pass
+`-e reset_admin_password=true` to `./argo configure` or `./argo setup`.
 
 Both `setup` and `install` launch **all selected OS installers in parallel**.
 The ten default guests total 80 GiB of RAM plus host overhead. Use

@@ -6,6 +6,8 @@
   vars:
     admin_key_file: "{{ playbook_dir }}/inventory/id_ed25519.pub"
     admin_key: "{{ lookup('ansible.builtin.file', admin_key_file) }}"
+    admin_password_file: "{{ playbook_dir }}/inventory/admin_password"
+    admin_password: "{{ lookup('ansible.builtin.file', admin_password_file) }}"
   tasks:
     - name: Validate the inventory account and public key
       ansible.builtin.assert:
@@ -25,11 +27,50 @@
       check_mode: false
       changed_when: false
 
-    - name: Install sudo
-      ansible.builtin.package:
-        name: "{{ 'app-admin/sudo' if 'gentoo' in group_names else 'sudo' }}"
-        state: present
-      register: sudo_package
+    - name: Require a single nonempty console password
+      ansible.builtin.assert:
+        that: admin_password is match('^[^\r\n]+$')
+      run_once: true
+      no_log: true
+
+    - name: Hash the console password with a fresh salt for each guest
+      ansible.builtin.command:
+        argv:
+          - mkpasswd
+          - --stdin
+          - "--method={{ 'bcrypt' if 'openbsd' in group_names else 'bcrypt_a' if 'netbsd' in group_names else 'sha512crypt' }}"
+        stdin: "{{ admin_password }}"
+      delegate_to: localhost
+      become: false
+      register: console_password
+      changed_when: false
+      check_mode: false
+      no_log: true
+
+    - name: Start with the vendor SSH configuration on openSUSE
+      ansible.builtin.copy:
+        src: /usr/etc/ssh/sshd_config
+        dest: /etc/ssh/sshd_config
+        remote_src: true
+        force: false
+        mode: preserve
+      when: "'opensuse' in group_names"
+
+    - name: Keep the administrator's SSH access key-only
+      ansible.builtin.blockinfile:
+        path: /etc/ssh/sshd_config
+        marker: "# {mark} Argo administrator SSH access"
+        block: |
+          Match User {{ admin_user }}
+              AuthenticationMethods publickey
+        validate: /usr/sbin/sshd -t -f %s
+      register: admin_ssh
+
+    - name: Apply the SSH restriction before enabling console login
+      ansible.builtin.service:
+        name: "{{ 'ssh' if 'debian' in group_names or 'ubuntu' in group_names else 'sshd' }}"
+        state: reloaded
+      when: admin_ssh.changed
 
     - name: Create the administrator group
       ansible.builtin.group:
@@ -42,7 +83,10 @@
         uid: "{{ admin_uid }}"
         group: "{{ admin_user }}"
         create_home: true
+        password: "{{ console_password.stdout }}"
+        update_password: "{{ 'always' if reset_admin_password | default(false) | bool else 'on_create' }}"
       register: admin_account
+      no_log: true
 
     - name: Authorize the inventory key for both accounts
       ansible.posix.authorized_key:
@@ -54,6 +98,13 @@
         - root
         - "{{ admin_user }}"
 
+    - name: Install sudo
+      ansible.builtin.package:
+        name: "{{ 'app-admin/sudo' if 'gentoo' in group_names else 'sudo--' if 'openbsd' in group_names else 'sudo' }}"
+        state: present
+      register: sudo_package
+      tags: sudo
+
     - name: Locate and check the active sudoers file
       ansible.builtin.command: visudo -c
       environment:
@@ -62,6 +113,7 @@
       changed_when: false
       check_mode: false
       when: not (ansible_check_mode and sudo_package.changed)
+      tags: sudo
 
     - name: Allow passwordless sudo for the administrator
       ansible.builtin.lineinfile:
@@ -71,3 +123,4 @@
         line: "{{ admin_user }} ALL=(ALL) NOPASSWD: ALL"
         validate: visudo -cf %s
       when: sudoers_check is not skipped
+      tags: sudo
