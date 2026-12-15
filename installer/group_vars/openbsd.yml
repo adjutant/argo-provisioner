@@ -29,6 +29,8 @@ os_packages:
   - jdk%25
   - maven
   - go
+  - node
+  - python%3
   - rust
   - direnv
   - uv

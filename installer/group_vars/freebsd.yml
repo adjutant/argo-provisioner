@@ -28,7 +28,10 @@ os_packages:
   - pkgconf
   - openjdk25
   - maven39
-  - go
+  - go127
+  - node26
+  - npm-node26
+  - python315
   - rustup-init
   - direnv
   - uv

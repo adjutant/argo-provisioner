@@ -28,6 +28,9 @@ os_packages:
   - gdb
   - openjdk25
   - maven39
-  - go
+  - go127
+  - node26
+  - npm-node26
+  - python314
   - rust
   - uv

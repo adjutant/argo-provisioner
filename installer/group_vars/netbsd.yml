@@ -28,5 +28,7 @@ os_packages:
   - openjdk21
   - apache-maven
   - go
+  - nodejs
+  - python314
   - direnv
-  - py313-uv
+  - py314-uv
