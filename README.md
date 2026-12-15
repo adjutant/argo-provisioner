@@ -31,3 +31,10 @@ upstream installer.
 Run `ansible-playbook -i inventory.ini rust.yml` as the intended SSH user
 to install or update stable Rust on FreeBSD and NetBSD and set it as the
 user's default toolchain.
+
+## uv
+
+Debian uses Astral's standalone installer. After installing the guest packages,
+run `ansible-playbook -i inventory.ini uv.yml` to install uv in the SSH user's
+`~/.local/bin`. Use `uv self update` for upgrades. The other nine guests get
+uv from their OS packages.
