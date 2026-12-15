@@ -8,16 +8,46 @@ layouts. Host-specific settings such as network bridges, storage pools, and
 libvirt connection URIs belong in configuration so that moving to another host
 doesn't require editing scripts.
 
-## Initial guest access
+## Install a headless VM
 
-Use Ansible with the `ansible.posix` and `community.general` collections.
-Guests need Python, a configured package manager and an existing privileged
-SSH login. From the repository root, copy only the public key and run the
-playbook with your bootstrap account.
+Run `installer/create.py` on the target x86-64 KVM host. It needs Python 3.11+,
+libvirt with `virsh` and `virt-xml-validate`, QEMU, `qemu-img`, `blkid`,
+`bsdtar`, GNU `cpio`, `xorriso` and `ssh-keygen`. Guests need internet access.
+Use one trusted ISO per inventory group in `<iso-dir>/<group>/` and a writable
+VM directory accessible to QEMU. The active, persistent libvirt network must
+already have one DHCP reservation matching each guest's name and IP.
+
+Each directory in [autoinstall](installer/autoinstall/) contains one OS recipe.
+Use the Arch and Gentoo minimal media, Ubuntu Server, Debian netinst, Fedora
+Everything netinst, openSUSE Leap offline and the four BSD installation CDs.
+The OpenBSD recipe targets 8.0 and downloads the signed set checksums.
 
 ```sh
 install -Dm644 ~/.ssh/id_ed25519.pub installer/inventory/id_ed25519.pub
-ansible-playbook -i installer/inventory.toml installer/access.yml -u root
+installer/create.py debian-core-01 --create --uri qemu:///system \
+  --network styx --iso-dir /mnt/virt/iso --directory /mnt/virt/vmi
+```
+
+Replace the hostname with any entry from `installer/inventory.toml`.
+Defaults are 4 vCPUs, 4096 MiB RAM and a sparse 64 GiB disk. Override them
+with `--cpus`, `--memory` and `--size`. Omit `--create` and use a separate
+scratch directory to prepare media and validate XML without changing libvirt.
+
+The launcher refuses an existing VM or guest directory. It creates a fresh
+disk, updates the live and saved DHCP reservation with libvirt's generated MAC,
+then boots the installer once. Keep the launcher running until it starts the
+installed disk. The recipes partition the entire guest disk. Never run their
+guest scripts on the host or attach installation media to a guest with data.
+
+## Initial guest access
+
+Use Ansible with the `ansible.posix` and `community.general` collections.
+The installers enable root SSH key access and install Python. On OpenBSD,
+wait for the first boot package installation to finish. Run the playbook from
+the repository root, limiting it to the guest you just installed.
+
+```sh
+ansible-playbook -i installer/inventory.toml installer/access.yml -u root --limit debian-core-01
 ```
 
 The playbook creates the administrator and matching group specified in
