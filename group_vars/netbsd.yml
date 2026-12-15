@@ -21,6 +21,12 @@ os_packages:
   - git-filter-repo
   - git-lfs
   - tig
+  - gmake
+  - cmake
+  - ninja-build
+  - pkgconf
+  - openjdk21
+  - apache-maven
   - go
   - direnv
   - py313-uv

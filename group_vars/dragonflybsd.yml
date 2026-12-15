@@ -21,6 +21,13 @@ os_packages:
   - git-delta
   - git-filter-repo
   - tig
+  - gmake
+  - cmake-core
+  - ninja
+  - pkgconf
+  - gdb
+  - openjdk25
+  - maven39
   - go
   - rust
   - uv

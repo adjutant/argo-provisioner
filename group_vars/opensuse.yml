@@ -29,6 +29,13 @@ os_packages:
   - git-filter-repo
   - git-lfs
   - tig
+  - gcc-c++
+  - cmake
+  - ninja
+  - pkgconf-pkg-config
+  - gdb
+  - java-25-openjdk-devel
+  - maven
   - go
   - rustup
   - direnv

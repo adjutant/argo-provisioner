@@ -22,6 +22,12 @@ os_packages:
   - git-filter-repo
   - git-lfs
   - tig
+  - gmake
+  - cmake-core
+  - ninja
+  - pkgconf
+  - openjdk25
+  - maven39
   - go
   - rustup-init
   - direnv

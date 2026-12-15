@@ -28,6 +28,11 @@ os_packages:
   - git-filter-repo
   - git-lfs
   - tig
+  - cmake
+  - ninja
+  - gdb
+  - jdk25-openjdk
+  - maven
   - go
   - rustup
   - nvm

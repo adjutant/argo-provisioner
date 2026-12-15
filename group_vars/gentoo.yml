@@ -25,6 +25,12 @@ os_packages:
   - dev-vcs/git-filter-repo
   - dev-vcs/git-lfs
   - dev-vcs/tig
+  - dev-build/cmake
+  - dev-build/ninja
+  - dev-util/pkgconf
+  - dev-debug/gdb
+  - dev-java/openjdk-bin:25
+  - dev-java/maven-bin
   - dev-lang/go
   - dev-python/uv
 

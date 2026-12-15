@@ -22,6 +22,12 @@ os_packages:
   - git-filter-repo
   - git-lfs
   - tig
+  - gmake
+  - cmake-core
+  - ninja
+  - gdb
+  - jdk%25
+  - maven
   - go
   - rust
   - direnv
