@@ -1,0 +1,18 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+case "${1:-}" in
+    setup|install|configure) playbook=$1 ;;
+    status|start|shutdown) playbook=power ;;
+    *) echo "Usage: ./argo {setup|install|configure|status|start|shutdown} [Ansible options]" >&2; exit 2 ;;
+esac
+action=$1
+shift
+if [ "$playbook" = power ]; then
+    set -- "$@" -e "operation=$action"
+fi
+set -- ansible-playbook -i installer/inventory.toml "installer/$playbook.yml" "$@"
+if command -v ansible-playbook >/dev/null; then
+    exec "$@"
+fi
+exec uv run --no-project --with ansible==15.1.0 "$@"

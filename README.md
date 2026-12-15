@@ -10,14 +10,15 @@ doesn't require editing scripts.
 
 ## Set up the cluster
 
-Run from the repository root with Ansible, the `ansible.posix` and
-`community.general` collections and the SSH identity for the guest administrator.
+Run from the repository root with the SSH identity for the guests.
+`./argo` uses `ansible-playbook` from your PATH or runs Ansible through
+`uv`. A system installation needs `ansible.posix` and `community.general`.
 The controller needs network access to the guests and the guests need internet
 access. Copy the public key once. Git ignores the copy.
 
 ```sh
 install -Dm644 ~/.ssh/id_ed25519.pub installer/inventory/id_ed25519.pub
-ansible-playbook -i installer/inventory.toml installer/setup.yml
+./argo setup
 ```
 
 This targets **all ten guests**. Append `--limit debian-core-01` to target one.
@@ -25,10 +26,10 @@ Ansible installs one guest at a time, waits for root SSH and Python, then
 configures access and runs each OS's developer playbook. First contact uses
 SSH `accept-new` on the trusted guest network. Changed host keys are rejected.
 
-- `installer/install.yml` runs the OS installation stage only. It starts
+- `./argo install` runs the OS installation stage only. It starts
   matching stopped guests and skips running ones. It refuses mismatched
   guests and existing disks without a domain.
-- `installer/configure.yml` reapplies access and developer tools over SSH
+- `./argo configure` reapplies access and developer tools over SSH
   without creating or starting VMs.
 - `installer/access.yml` alone takes `-u root`. It creates the inventory
   administrator and group, grants passwordless sudo and authorizes the key
@@ -37,12 +38,12 @@ SSH `accept-new` on the trusted guest network. Changed host keys are rejected.
 ## Guest power
 
 ```sh
-ansible-playbook -i installer/inventory.toml installer/power.yml
-ansible-playbook -i installer/inventory.toml installer/power.yml --limit debian-core-01 -e operation=start
-ansible-playbook -i installer/inventory.toml installer/power.yml --limit debian-core-01 -e operation=shutdown
+./argo status
+./argo start --limit debian-core-01
+./argo shutdown --limit debian-core-01
 ```
 
-The default operation reports status. Shutdown waits up to five minutes for
+Omit `--limit` to target all inventory guests. Shutdown waits up to five minutes for
 a graceful stop. Power operations never create guests or force a power cut.
 
 ## KVM host and storage
