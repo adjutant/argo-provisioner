@@ -1,6 +1,8 @@
 ---
 # NetBSD 11.1 (11.0_2026Q3 packages)
 # Include the comp and man sets. Base provides OpenSSH and OpenSSL.
+visudo_path: /usr/pkg/sbin/visudo
+
 os_packages:
   - gnupg2
   - most

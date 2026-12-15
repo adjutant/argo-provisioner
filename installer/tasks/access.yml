@@ -7,6 +7,7 @@
     admin_password: "{{ lookup('ansible.builtin.file', admin_password_file) }}"
   block:
     - name: Validate the inventory account and public key
+      tags: sudo
       ansible.builtin.assert:
         that:
           - admin_user is match('^[a-z_][a-z0-9_-]*$')
@@ -101,13 +102,15 @@
       tags: sudo
 
     - name: Locate and check the active sudoers file
-      ansible.builtin.command: visudo -c
+      ansible.builtin.command: "{{ visudo_path | default('visudo') }} -c"
       environment:
         LC_ALL: C
       register: sudoers_check
       changed_when: false
       check_mode: false
-      when: not (ansible_check_mode and sudo_package.changed)
+      when:
+        - "'opensuse' not in group_names"
+        - not (ansible_check_mode and sudo_package.changed)
       tags: sudo
 
     - name: Allow passwordless sudo for the administrator
@@ -116,6 +119,28 @@
           {{ sudoers_check.stdout_lines | select('match', '^/[^:]*/sudoers:')
              | map('split', ':') | map('first') | first }}
         line: "{{ admin_user }} ALL=(ALL) NOPASSWD: ALL"
-        validate: visudo -cf %s
+        validate: "{{ visudo_path | default('visudo') }} -cf %s"
       when: sudoers_check is not skipped
+      tags: sudo
+
+    - name: Install a local openSUSE rule without editing the vendor policy
+      ansible.builtin.copy:
+        dest: "/etc/sudoers.d/90-{{ admin_user }}"
+        content: "{{ admin_user }} ALL=(ALL) NOPASSWD: ALL\n"
+        owner: root
+        group: root
+        mode: "0440"
+        validate: visudo -cf %s
+      when: "'opensuse' in group_names"
+      tags: sudo
+
+    - name: Verify passwordless sudo through the administrator's SSH account
+      ansible.builtin.command: sudo -kn id -u
+      vars:
+        ansible_user: "{{ admin_user }}"
+      become: false
+      register: sudo_probe
+      changed_when: false
+      failed_when: sudo_probe.rc != 0 or sudo_probe.stdout != '0'
+      when: not ansible_check_mode
       tags: sudo
