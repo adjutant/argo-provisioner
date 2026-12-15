@@ -30,9 +30,11 @@ for dir in proc sys dev run; do
     mount --rbind "/$dir" "$dir"
     mount --make-rslave "$dir"
 done
-chroot . /bin/bash -e <<'CHROOT'
+chroot . /usr/bin/env -i HOME=/root PATH=/usr/sbin:/usr/bin:/sbin:/bin /bin/bash -e <<'CHROOT'
 source /etc/profile
 emerge-webrsync
+mkdir -p /etc/portage/package.use
+echo "sys-kernel/installkernel dracut" > /etc/portage/package.use/installkernel
 emerge --getbinpkg --noreplace sys-kernel/gentoo-kernel-bin sys-kernel/dracut \
     sys-boot/grub net-misc/dhcpcd net-misc/openssh dev-lang/python
 dracut --regenerate-all --force
