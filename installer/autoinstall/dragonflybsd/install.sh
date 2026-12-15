@@ -54,6 +54,9 @@ mount -t devfs devfs /tmp/target/dev
 sed -i '' 's/^root::/root:*:/' /tmp/target/etc/master.passwd
 chroot /tmp/target /usr/sbin/pwd_mkdb -p /etc/master.passwd
 chroot /tmp/target /usr/local/sbin/pkg install -y python314
+# The copied image can have an older OpenSSL ABI than the package repository.
+chroot /tmp/target /usr/local/sbin/pkg upgrade -y security/openssl
+chroot /tmp/target /usr/local/bin/python3.14 -c 'import ssl'
 ln -sf python3.14 /tmp/target/usr/local/bin/python3
 umount /tmp/target/dev
 umount /tmp/target/boot

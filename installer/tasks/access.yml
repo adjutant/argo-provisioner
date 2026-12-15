@@ -94,6 +94,28 @@
         - root
         - "{{ admin_user }}"
 
+    - name: Check DragonFly Python for missing OpenSSL libraries
+      ansible.builtin.command: /usr/local/bin/python3 -c 'import ssl'
+      register: dragonfly_tls
+      changed_when: false
+      check_mode: false
+      failed_when: >-
+        dragonfly_tls.rc != 0 and
+        dragonfly_tls.stderr is not search('Shared object "lib(ssl|crypto)[.]so[.][0-9]+" not found')
+      when: "'dragonflybsd' in group_names"
+      tags: sudo
+
+    - name: Upgrade DragonFly OpenSSL and its dependent packages as root
+      ansible.builtin.command: /usr/local/sbin/pkg upgrade -y security/openssl
+      when: dragonfly_tls is not skipped and dragonfly_tls.rc != 0
+      tags: sudo
+
+    - name: Require working Python TLS after the DragonFly repair
+      ansible.builtin.command: /usr/local/bin/python3 -c 'import ssl'
+      changed_when: false
+      when: dragonfly_tls is not skipped and dragonfly_tls.rc != 0
+      tags: sudo
+
     - name: Install sudo
       ansible.builtin.package:
         name: "{{ 'app-admin/sudo' if 'gentoo' in group_names else 'sudo--' if 'openbsd' in group_names else 'sudo' }}"

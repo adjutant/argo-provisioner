@@ -50,6 +50,13 @@ one guest or a comma-separated list for a subset. First contact uses SSH
   administrator and group, grants passwordless sudo and authorizes the key
   for both root and the administrator.
 
+To repair sudo on existing guests with working administrator SSH keys, run
+`./argo configure --tags sudo --limit openbsd,netbsd,opensuse,dragonflybsd`.
+This verifies passwordless elevation as the administrator. On DragonFly BSD,
+if Python reports a missing OpenSSL library, the repair first upgrades
+`security/openssl` and affected dependencies and checks Python TLS again.
+Omit `--tags sudo` to continue through package and developer tool installation.
+
 ## Guest power
 
 ```sh
