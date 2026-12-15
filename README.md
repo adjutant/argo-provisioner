@@ -8,6 +8,23 @@ layouts. Host-specific settings such as network bridges, storage pools, and
 libvirt connection URIs belong in configuration so that moving to another host
 doesn't require editing scripts.
 
+## Initial guest access
+
+Use Ansible with the `ansible.posix` and `community.general` collections.
+Guests need Python, a configured package manager and an existing privileged
+SSH login. From the repository root, copy only the public key and run the
+playbook with your bootstrap account.
+
+```sh
+install -Dm644 ~/.ssh/id_ed25519.pub installer/inventory/id_ed25519.pub
+ansible-playbook -i installer/inventory.toml installer/access.yml -u root
+```
+
+The playbook creates the administrator and matching group specified in
+`installer/inventory.toml`, grants passwordless sudo and adds the key to
+both root and the administrator. It preserves existing keys and SSH daemon
+settings. Git ignores the local public key.
+
 ## Node Version Manager
 
 Use inventory groups matching the filenames in `installer/group_vars/`. Install the

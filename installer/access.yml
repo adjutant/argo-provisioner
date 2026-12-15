@@ -1,0 +1,73 @@
+---
+- name: Configure shared SSH and sudo access
+  hosts: all
+  become: true
+  gather_facts: false
+  vars:
+    admin_key_file: "{{ playbook_dir }}/inventory/id_ed25519.pub"
+    admin_key: "{{ lookup('ansible.builtin.file', admin_key_file) }}"
+  tasks:
+    - name: Validate the inventory account and public key
+      ansible.builtin.assert:
+        that:
+          - admin_user is match('^[a-z_][a-z0-9_-]*$')
+          - admin_user != 'root'
+          - admin_uid | int > 0
+          - admin_gid | int > 0
+          - admin_key is match('^ssh-ed25519 [A-Za-z0-9+/=]+( [^\r\n]*)?$')
+
+    - name: Verify the public key on the controller
+      ansible.builtin.command:
+        argv: [ssh-keygen, -l, -f, "{{ admin_key_file }}"]
+      delegate_to: localhost
+      become: false
+      run_once: true
+      check_mode: false
+      changed_when: false
+
+    - name: Install sudo
+      ansible.builtin.package:
+        name: "{{ 'app-admin/sudo' if 'gentoo' in group_names else 'sudo' }}"
+        state: present
+      register: sudo_package
+
+    - name: Create the administrator group
+      ansible.builtin.group:
+        name: "{{ admin_user }}"
+        gid: "{{ admin_gid }}"
+
+    - name: Create the administrator account
+      ansible.builtin.user:
+        name: "{{ admin_user }}"
+        uid: "{{ admin_uid }}"
+        group: "{{ admin_user }}"
+        create_home: true
+      register: admin_account
+
+    - name: Authorize the inventory key for both accounts
+      ansible.posix.authorized_key:
+        user: "{{ item }}"
+        key: "{{ admin_key }}"
+        state: present
+      when: item == 'root' or not (ansible_check_mode and admin_account.changed)
+      loop:
+        - root
+        - "{{ admin_user }}"
+
+    - name: Locate and check the active sudoers file
+      ansible.builtin.command: visudo -c
+      environment:
+        LC_ALL: C
+      register: sudoers_check
+      changed_when: false
+      check_mode: false
+      when: not (ansible_check_mode and sudo_package.changed)
+
+    - name: Allow passwordless sudo for the administrator
+      ansible.builtin.lineinfile:
+        path: >-
+          {{ sudoers_check.stdout_lines | select('match', '^/[^:]*/sudoers:')
+             | map('split', ':') | map('first') | first }}
+        line: "{{ admin_user }} ALL=(ALL) NOPASSWD: ALL"
+        validate: visudo -cf %s
+      when: sudoers_check is not skipped

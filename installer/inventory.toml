@@ -27,3 +27,8 @@ netbsd-core-01 = { ansible_host = "10.11.1.12" }
 
 [openbsd.hosts]
 openbsd-core-01 = { ansible_host = "10.11.1.11" }
+
+[all.vars]
+admin_user = "adjutant"
+admin_uid = 1300
+admin_gid = 1300
