@@ -17,7 +17,6 @@ os_packages:
   - sys-apps/bat
   - net-misc/curl
   - sys-apps/diffutils
-  - sys-apps/etckeeper
   - sys-apps/eza
   - sys-fs/ncdu
   - app-arch/pigz

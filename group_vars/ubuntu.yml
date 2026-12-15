@@ -23,7 +23,6 @@ os_packages:
   - curl
   - diffutils
   - duf
-  - etckeeper
   - eza
   - ncdu
   - pigz

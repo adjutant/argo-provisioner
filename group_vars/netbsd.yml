@@ -12,7 +12,6 @@ os_packages:
   - bat
   - curl
   - diffutils
-  - etckeeper
   - eza
   - ncdu
   - pigz
