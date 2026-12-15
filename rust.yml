@@ -1,0 +1,37 @@
+---
+- name: Manage stable Rust for the SSH user
+  hosts: freebsd:netbsd
+  become: false
+  gather_facts: false
+  tasks:
+    - name: Bootstrap rustup from the FreeBSD package
+      ansible.builtin.command:
+        cmd: rustup-init -y --default-toolchain none
+        creates: ~/.cargo/bin/rustup
+      when: "'freebsd' in group_names"
+
+    - name: Bootstrap rustup from upstream on NetBSD
+      ansible.builtin.command:
+        cmd: bash
+        stdin: |
+          set -eo pipefail
+          curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs | sh -s -- -y --default-toolchain none
+        creates: ~/.cargo/bin/rustup
+      when: "'netbsd' in group_names"
+
+    - name: Install or update the stable toolchain
+      ansible.builtin.command: "$HOME/.cargo/bin/rustup update stable --no-self-update"
+      register: rust_update
+      changed_when: "'unchanged' not in rust_update.stdout"
+
+    - name: Check the default toolchain
+      ansible.builtin.command: "$HOME/.cargo/bin/rustup toolchain list"
+      register: rust_toolchains
+      changed_when: false
+      when: not ansible_check_mode
+
+    - name: Select stable as the default toolchain
+      ansible.builtin.command: "$HOME/.cargo/bin/rustup default stable"
+      when:
+        - not ansible_check_mode
+        - rust_toolchains.stdout is not search('(?m)^stable-\S+ .*default')

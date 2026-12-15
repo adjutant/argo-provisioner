@@ -21,3 +21,13 @@ ansible-playbook -i inventory.ini nvm.yml
 
 The playbook installs or updates nvm in `~/.nvm` using the latest upstream
 release. It leaves Node.js version selection to the user.
+
+## Rust on BSD
+
+Install each guest's `os_packages` first. DragonFly BSD and OpenBSD use their
+native `rust` packages. FreeBSD provides `rustup-init` and NetBSD uses the
+upstream installer.
+
+Run `ansible-playbook -i inventory.ini rust.yml` as the intended SSH user
+to install or update stable Rust on FreeBSD and NetBSD and set it as the
+user's default toolchain.
