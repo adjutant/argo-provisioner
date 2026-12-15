@@ -21,4 +21,5 @@ os_packages:
   - git-delta
   - git-filter-repo
   - tig
+  - rust
   - uv

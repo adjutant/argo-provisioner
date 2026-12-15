@@ -22,5 +22,6 @@ os_packages:
   - git-filter-repo
   - git-lfs
   - tig
+  - rustup-init
   - direnv
   - uv
