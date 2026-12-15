@@ -4,17 +4,16 @@ This repository manages a KVM cluster that currently runs on a single host.
 Keep code and scripts reusable on other KVM hosts and across different cluster
 layouts.
 
-## Ansible only
+## User-run automation
 
-- All VM installation and management must go through Ansible playbooks.
-  This includes media preparation, storage, networking, guest lifecycle,
-  SSH access and software configuration.
-- Never operate on VMs or the hypervisor directly, including for testing,
-  inspection or troubleshooting. No manual virsh, QEMU, virt-manager, SSH
-  or standalone provisioning commands. Keep installer scripts inside the
-  Ansible workflow.
-- Write and validate automation offline. Leave live playbook runs to the
-  user unless they explicitly request an Ansible run for a specific target.
+- Write Ansible playbooks, standalone launchers and custom scripts that the
+  user can run to install and manage every VM without an LLM. Document the
+  commands and keep all operational steps in the automation.
+- Agents must never operate on VMs or KVM themselves. Leave live runs to
+  the user, including installation, inspection, testing and troubleshooting.
+  This applies equally to direct commands, scripts and Ansible runs.
+- Validate changes offline with syntax checks, fixtures and mocks. Do not
+  connect to a hypervisor or guest, even for a read-only check.
 
 ## Portability
 
