@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 exec >/dev/ttyS0 2>&1
-ip route show default | grep -q . || dhcpcd -4 -w
+[[ -n $(ip route show default) ]] || dhcpcd -4 -w
 disk=/dev/vda
 test -b "$disk" && test ! -e "${disk}1" || exit 1
 echo ',,L,*' | sfdisk "$disk"
@@ -33,6 +33,7 @@ done
 cat > tmp/bootstrap.sh <<'CHROOT'
 source /etc/profile
 emerge-webrsync
+echo "en_US.UTF-8 UTF-8" > /etc/locale.gen
 mkdir -p /etc/portage/package.use
 echo "sys-kernel/installkernel dracut" > /etc/portage/package.use/installkernel
 emerge --getbinpkg --noreplace sys-kernel/gentoo-kernel-bin sys-kernel/dracut \
@@ -45,8 +46,7 @@ echo 'GRUB_CMDLINE_LINUX="console=tty0 console=ttyS0,115200n8"' >> /etc/default/
 grub-install --target=i386-pc /dev/vda
 grub-mkconfig -o /boot/grub/grub.cfg
 CHROOT
-chroot . /usr/bin/env -i HOME=/root TERM=linux PATH=/usr/sbin:/usr/bin:/sbin:/bin \
-    /bin/bash -e /tmp/bootstrap.sh </dev/ttyS0
+script -qec "chroot . /usr/bin/env -i HOME=/root TERM=linux PATH=/usr/sbin:/usr/bin:/sbin:/bin /bin/bash -e /tmp/bootstrap.sh" /dev/null </dev/ttyS0
 rm tmp/bootstrap.sh
 cd /
 umount -R /mnt/gentoo
