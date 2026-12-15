@@ -1,5 +1,4 @@
 ---
-# Gentoo rolling
 # Stage 3 supplies the base toolchain. Use a non-minimal nano build.
 os_packages:
   - net-misc/openssh
