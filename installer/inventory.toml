@@ -1,0 +1,29 @@
+[archlinux.hosts]
+archlinux-core-01 = {}
+
+[gentoo.hosts]
+gentoo-core-01 = {}
+
+[ubuntu.hosts]
+ubuntu-core-01 = {}
+
+[debian.hosts]
+debian-core-01 = {}
+
+[fedora.hosts]
+fedora-core-01 = {}
+
+[opensuse.hosts]
+opensuse-core-01 = {}
+
+[freebsd.hosts]
+freebsd-core-01 = {}
+
+[dragonflybsd.hosts]
+dragonflybsd-core-01 = {}
+
+[netbsd.hosts]
+netbsd-core-01 = {}
+
+[openbsd.hosts]
+openbsd-core-01 = {}
