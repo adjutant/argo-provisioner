@@ -27,9 +27,3 @@ os_packages:
   - tig
   - direnv
   - uv
-
-# Available in the base system. Do not pass these commands to pkg_add or pkg.
-os_base_commands:
-  - man
-  - locate
-  - truss
