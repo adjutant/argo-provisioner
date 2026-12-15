@@ -1,4 +1,0 @@
-- name: Install SSH public keys for root
-  action: authorized_key user=root state=present key="{{ item }}" exclusive=yes
-  with_file:
-    - "{{ ansibledir }}/config/authorized_keys/root"

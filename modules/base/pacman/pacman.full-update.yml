@@ -1,5 +1,0 @@
-- name: Update pacman dabatase
-  action: command pacman -Syuw --noconfirm
-
-- name: Upgrade all
-  action: command pacman -Su --noconfirm
