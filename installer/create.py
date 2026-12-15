@@ -23,30 +23,31 @@ def output(*args):
 
 
 class Media:
-    def __init__(self, args):
-        inventory = tomllib.loads(args.inventory.read_text())
+    def __init__(self, args, inventory):
         self.name = args.host
         if not re.fullmatch(r"[a-z][a-z0-9-]{0,62}", self.name):
             raise ValueError("Expected a short inventory hostname")
         groups = [g for g, v in inventory.items() if self.name in v.get("hosts", {})]
         if len(groups) != 1 or not re.fullmatch("[a-z]+", groups[0]):
             raise ValueError("Expected exactly one OS group for this host")
-        group = groups[0]
-        self.ip = str(ipaddress.IPv4Address(inventory[group]["hosts"][self.name]["ansible_host"]))
-        self.recipe = HERE / "autoinstall" / group
+        self.group = groups[0]
+        self.ip = str(ipaddress.IPv4Address(inventory[self.group]["hosts"][self.name]["ansible_host"]))
+        self.work = args.directory.resolve() / self.name
+        self.volume = f"{self.name}.qcow2"
+        self.recipe = HERE / "autoinstall" / self.group
         self.prepare = runpy.run_path(str(self.recipe / "prepare.py"))["prepare"]
         keys = args.key.read_text().strip().splitlines()
         if len(keys) != 1 or not re.fullmatch(r"ssh-ed25519 [A-Za-z0-9+/=]+( .*)?", keys[0]):
             raise ValueError("Expected a single Ed25519 public key")
         output("ssh-keygen", "-lf", args.key)
         self.key = " ".join(keys[0].split()[:2])
-        images = list((args.iso_dir / group).glob("*.iso"))
+
+    def select_iso(self, directory):
+        images = list((directory / self.group).glob("*.iso"))
         if len(images) != 1 or not images[0].is_file():
-            raise ValueError(f"Expected one ISO in {args.iso_dir / group}")
+            raise ValueError(f"Expected one ISO in {directory / self.group}")
         self.iso = images[0].resolve()
         self.label = output("blkid", "-p", "-s", "LABEL", "-o", "value", self.iso)
-        self.work = args.directory.resolve() / self.name
-        self.disk = self.work / "root.qcow2"
         self.cds = [self.iso]
         self.cmdline = None
         self.console = None
@@ -110,9 +111,9 @@ def domain(vm, args):
     add(add(root, "features"), "acpi")
     add(root, "on_reboot").text = "destroy"
     devices = add(root, "devices")
-    disk = add(devices, "disk", type="file", device="disk")
+    disk = add(devices, "disk", type="volume", device="disk")
     add(disk, "driver", name="qemu", type="qcow2")
-    add(disk, "source", file=str(vm.disk))
+    add(disk, "source", pool=args.pool, volume=vm.volume)
     add(disk, "target", dev="vda", bus="virtio")
     for path, dev in zip(vm.cds, ["hdc", "hdd"]):
         cd = add(devices, "disk", type="file", device="cdrom")
@@ -149,46 +150,102 @@ def reservation(xml, vm):
     return matches[0]
 
 
+def pool_directory(virsh, name):
+    if name not in output(*virsh, "pool-list", "--name").splitlines():
+        raise ValueError(f"Storage pool {name} is not active")
+    pool = ET.fromstring(output(*virsh, "pool-dumpxml", name))
+    target = pool.findtext("target/path")
+    if pool.get("type") != "dir" or not target or not Path(target).is_absolute():
+        raise ValueError(f"Expected a directory pool for {name}")
+    return Path(target).resolve(strict=True)
+
+
+def reuse(virsh, vm, args, mac):
+    # Check the persistent definition and any running installer before touching a guest.
+    state = output(*virsh, "domstate", vm.name)
+    if state not in ("shut off", "running"):
+        raise ValueError(f"Unexpected state for {vm.name}: {state}")
+    for flags in ([["--inactive"], []] if state == "running" else [["--inactive"]]):
+        xml = ET.fromstring(output(*virsh, "dumpxml", vm.name, *flags))
+        disks = xml.findall("devices/disk")
+        source = xml.find("devices/disk/source")
+        nic = xml.find("devices/interface/source")
+        address = xml.find("devices/interface/mac")
+        if (len(disks) != 1 or disks[0].get("device") != "disk"
+                or source is None or source.get("pool") != args.pool
+                or source.get("volume") != vm.volume or xml.find("os/kernel") is not None
+                or nic is None or nic.get("network") != args.network
+                or address is None or address.get("address") != mac):
+            raise ValueError(f"Refusing to reuse mismatched or installing domain {vm.name}")
+    if state == "shut off":
+        run(*virsh, "start", vm.name)
+    else:
+        print("Already running")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("host")
     parser.add_argument("--inventory", type=Path, default=HERE / "inventory.toml")
     parser.add_argument("--key", type=Path, default=HERE / "inventory/id_ed25519.pub")
-    parser.add_argument("--iso-dir", type=Path, required=True)
-    parser.add_argument("--directory", type=Path, required=True, help="existing parent for new VM")
-    parser.add_argument("--network", required=True)
+    parser.add_argument("--iso-dir", type=Path, help="local ISO directory for offline preparation")
+    parser.add_argument("--iso-pool")
+    parser.add_argument("--pool", help="libvirt disk pool")
+    parser.add_argument("--directory", type=Path, help="parent for installer files only")
+    parser.add_argument("--network")
     parser.add_argument("--uri", choices=["qemu:///system", "qemu:///session"])
     parser.add_argument("--cpus", type=int, default=4)
     parser.add_argument("--memory", type=int, default=8192, help="MiB")
     parser.add_argument("--size", type=int, default=64, help="GiB")
-    parser.add_argument("--create", action="store_true", help="define and start the VM")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--create", action="store_true", help="install a new VM only")
+    mode.add_argument("--ensure", action="store_true", help="install or start a matching VM")
     args = parser.parse_args()
-    if min(args.cpus, args.memory, args.size) <= 0 or not args.network:
+    inventory = tomllib.loads(args.inventory.read_text())
+    settings = inventory["all"]["vars"]
+    args.pool = args.pool or settings["kvm_disk_pool"]
+    args.iso_pool = args.iso_pool or settings["kvm_iso_pool"]
+    args.network = args.network or settings["kvm_network"]
+    args.directory = args.directory or Path(settings["kvm_work_dir"])
+    if min(args.cpus, args.memory, args.size) <= 0 or not args.network or not args.pool:
         parser.error("Invalid resources or network")
-    vm = Media(args)
-    if args.create:
+    vm = Media(args, inventory)
+    live = args.create or args.ensure
+    if live:
         if not args.uri or not os.access("/dev/kvm", os.R_OK | os.W_OK):
-            parser.error("--create requires --uri and local KVM access")
+            parser.error("Installation requires --uri and local KVM access")
         virsh = ["virsh", "-c", args.uri]
-        if vm.name in output(*virsh, "list", "--all", "--name").splitlines():
-            parser.error("Domain already exists")
+        disk_dir = pool_directory(virsh, args.pool)
         old = reservation(output(*virsh, "net-dumpxml", args.network), vm)
         saved = reservation(output(*virsh, "net-dumpxml", args.network, "--inactive"), vm)
         if old.attrib != saved.attrib or args.network not in output(*virsh, "net-list", "--name").splitlines():
             parser.error("Need an active network with matching persistent DHCP settings")
+        if vm.name in output(*virsh, "list", "--all", "--name").splitlines():
+            if args.create:
+                parser.error("Domain already exists")
+            return reuse(virsh, vm, args, old.attrib["mac"])
+        if os.path.lexists(disk_dir / vm.volume):
+            parser.error(f"Refusing to overwrite {disk_dir / vm.volume}")
+        if not args.iso_dir:
+            args.iso_dir = pool_directory(virsh, args.iso_pool)
+        if disk_dir in (args.iso_dir.resolve(), vm.work.parent):
+            parser.error("Keep the disk pool separate from ISOs and temporary media")
+    elif not args.iso_dir:
+        parser.error("Offline preparation requires --iso-dir")
 
-    vm.work.mkdir()  # Exclusive creation. Never attach an existing system disk.
+    vm.select_iso(args.iso_dir)
+    vm.work.mkdir()
     vm.work.chmod(0o755)
     vm.prepare(vm)
     xml = vm.work / "install.xml"
     ET.ElementTree(domain(vm, args)).write(xml)
     run("virt-xml-validate", xml, "domain")
-    if not args.create:
+    if not live:
         print(f"Prepared {xml} only")
         return
 
-    output(*virsh, "domxml-to-native", "qemu-argv", xml)
-    run("qemu-img", "create", "-f", "qcow2", vm.disk, f"{args.size}G")
+    run(*virsh, "vol-create-as", args.pool, vm.volume, f"{args.size}GiB",
+        "--allocation", "0", "--format", "qcow2")
     run(*virsh, "define", xml, "--validate")
     assigned = ET.fromstring(output(*virsh, "dumpxml", vm.name, "--inactive"))
     mac = assigned.find("./devices/interface/mac").attrib["address"]
@@ -208,9 +265,13 @@ def main():
     if vm.console:
         vm.console(virsh, vm.name)
     print(f"Installing {vm.name} at {vm.ip}. Waiting for installer shutdown.", flush=True)
+    deadline = time.monotonic() + 4 * 3600
     while output(*virsh, "domstate", vm.name) != "shut off":
+        if time.monotonic() >= deadline:
+            raise ValueError(f"Installation timed out for {vm.name}. Preserved {vm.work}")
         time.sleep(5)
     run(*virsh, "start", vm.name)
+    print(f"Created {vm.name}")
 
 
 if __name__ == "__main__":

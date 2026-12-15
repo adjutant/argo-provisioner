@@ -29,6 +29,12 @@ netbsd-core-01 = { ansible_host = "10.11.1.12" }
 openbsd-core-01 = { ansible_host = "10.11.1.11" }
 
 [all.vars]
+kvm_host = "localhost"
+kvm_uri = "qemu:///system"
+kvm_network = "styx"
+kvm_iso_pool = "iso"
+kvm_disk_pool = "vmpool01"
+kvm_work_dir = "/mnt/virt/vmi"
 admin_user = "adjutant"
 admin_uid = 1300
 admin_gid = 1300

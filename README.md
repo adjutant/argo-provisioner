@@ -13,8 +13,8 @@ doesn't require editing scripts.
 Run `installer/create.py` on the target x86-64 KVM host. It needs Python 3.11+,
 libvirt with `virsh` and `virt-xml-validate`, QEMU, `qemu-img`, `blkid`,
 `bsdtar`, GNU `cpio`, `xorriso` and `ssh-keygen`. Guests need internet access.
-Use one trusted ISO per inventory group in `<iso-dir>/<group>/` and a writable
-VM directory accessible to QEMU. The active, persistent libvirt network must
+Use one trusted ISO per inventory group in `<iso-pool-path>/<group>/` and a
+writable staging directory accessible to QEMU. The active, persistent libvirt network must
 already have one DHCP reservation matching each guest's name and IP.
 
 Each directory in [autoinstall](installer/autoinstall/) contains one OS recipe.
@@ -24,19 +24,22 @@ The OpenBSD recipe targets 8.0 and downloads the signed set checksums.
 
 ```sh
 install -Dm644 ~/.ssh/id_ed25519.pub installer/inventory/id_ed25519.pub
-installer/create.py debian-core-01 --create --uri qemu:///system \
-  --network styx --iso-dir /mnt/virt/iso --directory /mnt/virt/vmi
+installer/create.py debian-core-01 --create --uri qemu:///system
 ```
 
 Replace the hostname with any entry from `installer/inventory.toml`.
 Defaults are 4 vCPUs, 8 GiB RAM and one sparse 64 GiB QCOW2 disk. Override them
-with `--cpus`, `--memory` and `--size`. Omit `--create` and use a separate
-scratch directory to prepare media and validate XML without changing libvirt.
+with `--cpus`, `--memory` and `--size`. To prepare media offline, omit
+`--create` and pass `--iso-dir` and `--directory` with a separate scratch path.
+
+The inventory selects the `iso` and `vmpool01` directory pools. The launcher
+asks libvirt to create `<hostname>.qcow2` in the disk pool. Only installation
+files go in `/mnt/virt/vmi/<hostname>/`. Pool permissions stay unchanged.
 
 The launcher refuses an existing VM or guest directory. It creates a fresh
 disk, updates the live and saved DHCP reservation with libvirt's generated MAC,
 then boots the installer once. Keep the launcher running until it starts the
-installed disk. Each installer partitions and formats its VM's `root.qcow2`
+installed disk. Each installer partitions and formats its VM's QCOW2 volume
 for the bootloader, root filesystem and any swap or other required partitions.
 Depending on the OS, `/boot` lives on the root filesystem or its own partition.
 Never run guest scripts on the host or attach installation media to a guest
