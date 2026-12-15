@@ -8,6 +8,7 @@ os_packages:
   - nano
   - htop
   - terminus-font--
+  - bash
   - bash-completion
   - bat
   - curl

@@ -8,6 +8,7 @@ os_packages:
   - htop
   - tmux
   - terminus-font
+  - bash
   - bash-completion
   - bat
   - curl

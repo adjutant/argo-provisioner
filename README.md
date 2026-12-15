@@ -8,6 +8,16 @@ layouts. Host-specific settings such as network bridges, storage pools, and
 libvirt connection URIs belong in configuration so that moving to another host
 doesn't require editing scripts.
 
-The project is in early development. This branch contains the
-[development guidelines](AGENTS.md) and project documentation. Provisioning
-scripts have yet to be added.
+## Node Version Manager
+
+Use inventory groups matching the filenames in `group_vars/`. Install the
+guest's `os_packages` first. Arch Linux gets `nvm` from its package list.
+
+For the other nine groups, run the playbook as the intended SSH user.
+
+```sh
+ansible-playbook -i inventory.ini nvm.yml
+```
+
+The playbook installs or updates nvm in `~/.nvm` using the latest upstream
+release. It leaves Node.js version selection to the user.
