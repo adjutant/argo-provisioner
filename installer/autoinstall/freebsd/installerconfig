@@ -19,5 +19,6 @@ sed -e 's|pkg+https://pkg.FreeBSD.org/|@CACHE@/freebsd/|g' \
     -e 's/mirror_type: "srv"/mirror_type: "none"/' \
     /etc/pkg/FreeBSD.conf > /usr/local/etc/pkg/repos/FreeBSD.conf
 @END_CACHE@
-env ASSUME_ALWAYS_YES=yes pkg install -y python315
+@RETRY@
+retry_install 1800 env ASSUME_ALWAYS_YES=yes pkg install -y python315
 ln -sf /usr/local/bin/python3.15 /usr/local/bin/python3

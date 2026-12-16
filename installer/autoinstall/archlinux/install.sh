@@ -18,7 +18,8 @@ mount "${disk}1" /mnt/boot
 # pacstrap uses the live mirrorlist and copies it into the installed system.
 sed -i '1i CacheServer = @CACHE@/$repo/os/$arch' /etc/pacman.d/mirrorlist
 @END_CACHE@
-pacstrap -K /mnt base linux grub openssh python
+@RETRY@
+retry_install 3600 pacstrap -K /mnt base linux grub openssh python
 genfstab -U /mnt > /mnt/etc/fstab
 grep -Eq '^[^#]+[[:space:]]swap[[:space:]]' /mnt/etc/fstab
 echo 'tmpfs /tmp tmpfs rw,nosuid,nodev,mode=1777,size=2G 0 0' >> /mnt/etc/fstab

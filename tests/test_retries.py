@@ -11,6 +11,15 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class InstallerRetries(unittest.TestCase):
+    def test_media_attempts_and_exit_status(self):
+        script = (ROOT / "installer/retry.sh").read_text()
+        for cmd, expected, attempts in [("true", 0, 0), ("exit 23", 23, 3), ("sleep 5", 124, 3)]:
+            result = subprocess.run(
+                ["sh", "-ec", script + '\nsleep() { :; }\nretry_install 1 sh -c "$1"', "sh", cmd],
+                capture_output=True, text=True, timeout=8)
+            self.assertEqual(result.returncode, expected, result.stderr)
+            self.assertEqual(result.stderr.count("Install attempt"), attempts)
+
     def test_install_tasks_have_limits(self):
         for path in (ROOT / "installer/tasks/development").glob("*.yml"):
             for task in path.read_text().split("\n    - name: ")[1:]:

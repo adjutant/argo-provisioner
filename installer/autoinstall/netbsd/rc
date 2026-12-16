@@ -48,10 +48,11 @@ export PKG_PATH=@CACHE@/netbsd/NetBSD/amd64/11.1/All
 export PKG_PATH=https://cdn.netbsd.org/pub/pkgsrc/packages/NetBSD/amd64/11.1/All
 @END_CACHE@
 chroot /mnt /usr/sbin/certctl rehash
-chroot /mnt /usr/sbin/pkg_add pkgin python314
+@RETRY@
+retry_install 1800 chroot /mnt /usr/sbin/pkg_add pkgin python314
 echo "$PKG_PATH" > usr/pkg/etc/pkgin/repositories.conf
 ln -sf python3.14 usr/pkg/bin/python3
-chroot /mnt /usr/pkg/bin/pkgin -y update
+retry_install 600 chroot /mnt /usr/pkg/bin/pkgin -y update
 cd /
 umount /mnt
 halt -p

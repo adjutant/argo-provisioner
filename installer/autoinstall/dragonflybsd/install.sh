@@ -65,9 +65,10 @@ echo 'PKG_ENV: { SSL_CA_CERT_FILE: "/usr/local/etc/pkg/cache.pem" }' >> /tmp/tar
 sed -i '' 's|https://mirror-master.dragonflybsd.org/dports/|@CACHE@/dragonflybsd/|' \
     /tmp/target/usr/local/etc/pkg/repos/df-latest.conf
 @END_CACHE@
-chroot /tmp/target /usr/local/sbin/pkg install -y python314
+@RETRY@
+retry_install 1800 chroot /tmp/target /usr/local/sbin/pkg install -y python314
 # The copied image can have an older OpenSSL ABI than the package repository.
-chroot /tmp/target /usr/local/sbin/pkg upgrade -y security/openssl
+retry_install 1800 chroot /tmp/target /usr/local/sbin/pkg upgrade -y security/openssl
 chroot /tmp/target /usr/local/bin/python3.14 -c 'import ssl'
 ln -sf python3.14 /tmp/target/usr/local/bin/python3
 umount /tmp/target/dev

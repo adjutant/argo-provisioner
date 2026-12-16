@@ -1,4 +1,5 @@
-from urllib.request import urlretrieve
+from http.client import HTTPException
+from urllib.request import urlopen
 import os
 import pty
 import select
@@ -42,7 +43,17 @@ def respond(fd):
 
 def prepare(vm):
     signature = vm.work / "SHA256.sig"
-    urlretrieve("https://cdn.openbsd.org/pub/OpenBSD/8.0/amd64/SHA256.sig", signature)
+    url = "https://cdn.openbsd.org/pub/OpenBSD/8.0/amd64/SHA256.sig"
+    for attempt in range(3):
+        try:
+            with urlopen(url, timeout=60) as response:
+                data = response.read()
+            break
+        except (OSError, HTTPException):
+            if attempt == 2:
+                raise
+            time.sleep(5)
+    signature.write_bytes(data)
     vm.remaster({"/etc/boot.conf": vm.render("boot.conf"),
                  "/argo.sh": vm.render("install.sh"),
                  "/disklabel": vm.render("disklabel"),
