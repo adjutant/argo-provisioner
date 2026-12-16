@@ -27,7 +27,7 @@
           - --memory
           - "{{ vm_memory_mib | default(8192) }}"
           - --size
-          - "{{ vm_disk_gib | default(72) }}"
+          - "{{ vm_disk_gib | default(74) }}"
       # Let each guest poll its own installer without waiting for the others.
       async: 18000
       poll: 0

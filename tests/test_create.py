@@ -76,7 +76,7 @@ kvm_network = "lab"
         self.argv.extend(["--iso-dir", str(self.root / "media")])
         self.launch()
         self.assertEqual(self.calls[0], ("vol-create-as", "guests", "fixture-01.qcow2",
-                                       "72GiB", "--allocation", "0", "--format", "qcow2"))
+                                       "74GiB", "--allocation", "0", "--format", "qcow2"))
         self.assertEqual([c[0] for c in self.calls[1:]],
                          ["define", "net-update", "start", "define", "resume", "start"])
         xml = ET.fromstring(self.domain)
