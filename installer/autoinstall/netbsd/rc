@@ -7,7 +7,7 @@ mount -t tmpfs -o union tmpfs /etc
 mkdir -p /var/run /var/db /var/tmp
 dhcpcd -4 -w vioif0
 gpt create ld0
-gpt add -a 1m -s 1g -t swap -l swap ld0
+gpt add -a 1m -s 8g -t swap -l swap ld0
 gpt add -a 1m -t ffs -l root ld0
 gpt biosboot -i 2 ld0
 newfs -O 2 /dev/rdk1

@@ -1,4 +1,4 @@
-PARTITIONS="vtbd0 GPT { auto freebsd-ufs / }"
+PARTITIONS="vtbd0 GPT { 8G freebsd-swap, auto freebsd-ufs / }"
 export COMPONENTS="base"
 dhclient vtnet0
 

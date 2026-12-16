@@ -11,6 +11,7 @@ disklabel64 -B -r -w "$slice" auto
 disklabel64 "$slice" > /tmp/label
 cat >> /tmp/label <<'LABEL'
   a: 1G * 4.2BSD
+  b: 8G * swap
   d: * * HAMMER2
 LABEL
 disklabel64 -R "$slice" /tmp/label
@@ -32,6 +33,7 @@ BOOT
 cat > /tmp/target/etc/fstab <<FSTAB
 /dev/${slice}d@ROOT / hammer2 rw 0 0
 /dev/${slice}a /boot ufs rw 1 2
+/dev/${slice}b none swap sw 0 0
 proc /proc procfs rw 0 0
 FSTAB
 nic=$(ifconfig -l | tr ' ' '\n' | grep -E '^emx?[0-9]+$')
