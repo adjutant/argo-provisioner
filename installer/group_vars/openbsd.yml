@@ -1,4 +1,8 @@
 ---
+# Limit individual pkg_add downloads, including the initial sudo install.
+package_environment:
+  FETCH_CMD: "/usr/bin/timeout -k 10 {{ download_timeout }} /usr/bin/ftp"
+
 # OpenBSD 8.0
 # Include comp80, man80 and the xbase80 and xshare80 sets needed by the JDK.
 os_packages:

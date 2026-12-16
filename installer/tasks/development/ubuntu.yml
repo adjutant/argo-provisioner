@@ -16,6 +16,9 @@
       failed_when: login.stdout != admin_user or login.stdout == 'root'
 
     - name: Install guest packages
+      retries: 2
+      async: "{{ 0 if ansible_check_mode else package_install_timeout }}"
+      poll: 5
       become: true
       ansible.builtin.apt:
         name: "{{ os_packages }}"
@@ -24,8 +27,9 @@
       tags: packages
 
     - name: Install the latest stable Python available to uv
+      retries: 2
       ansible.builtin.command:
-        cmd: bash
+        cmd: "timeout -k 10 {{ tool_install_timeout }} bash"
         stdin: |
           set -eo pipefail
           {{ build_env }}
@@ -34,8 +38,9 @@
       changed_when: "'Installed Python' in result.stderr or ' + ' in result.stderr"
 
     - name: Install or update stable Rust and select it by default
+      retries: 2
       ansible.builtin.command:
-        cmd: bash
+        cmd: "timeout -k 10 {{ tool_install_timeout }} bash"
         stdin: |
           set -eo pipefail
           {{ build_env }}
@@ -48,7 +53,9 @@
       changed_when: "'unchanged' not in result.stdout or 'selected' in result.stdout_lines"
 
     - name: Resolve the latest nvm release
+      retries: 2
       ansible.builtin.uri:
+        timeout: 60
         url: https://api.github.com/repos/nvm-sh/nvm/releases/latest
       delegate_to: localhost
       register: release
@@ -56,8 +63,9 @@
       when: not ansible_check_mode
 
     - name: Install or update nvm for the login account
+      retries: 2
       ansible.builtin.command:
-        cmd: bash
+        cmd: "timeout -k 10 {{ tool_install_timeout }} bash"
         stdin: |
           set -eo pipefail
           export NVM_DIR="$HOME/.nvm"
@@ -68,7 +76,7 @@
             . "$NVM_DIR/nvm.sh" --no-use
             if [[ "v$(nvm --version)" == "$NVM_INSTALL_VERSION" ]]; then exit 0; fi
           fi
-          curl -fsSL "https://raw.githubusercontent.com/nvm-sh/nvm/$NVM_INSTALL_VERSION/install.sh" | bash
+          curl --connect-timeout 30 --max-time {{ download_timeout }} -fsSL "https://raw.githubusercontent.com/nvm-sh/nvm/$NVM_INSTALL_VERSION/install.sh" | bash
           . "$NVM_DIR/nvm.sh" --no-use
           [[ "v$(nvm --version)" == "$NVM_INSTALL_VERSION" ]]
           echo installed
@@ -77,8 +85,9 @@
       when: not ansible_check_mode
 
     - name: Install Node.js LTS with npm and select it by default
+      retries: 2
       ansible.builtin.command:
-        cmd: bash
+        cmd: "timeout -k 10 {{ tool_install_timeout }} bash"
         stdin: |
           set -eo pipefail
           {{ build_env }}
@@ -143,15 +152,22 @@
           npm --version
       changed_when: false
 
+    - name: Check for existing dependencies before the first npm attempt
+      ansible.builtin.stat:
+        path: "{{ typescript_project }}/node_modules"
+      register: prior_dependencies
+      when: typescript_project is defined
+
     - name: Install locked dependencies for an optional TypeScript checkout
+      retries: 2
       ansible.builtin.command:
-        cmd: bash
+        cmd: "timeout -k 10 {{ tool_install_timeout }} bash"
         chdir: "{{ typescript_project }}"
         stdin: |
           set -eo pipefail
           {{ build_env }}
           {{ node_env }}
-          if [[ ! -e node_modules ]]; then
+          if [[ "{{ prior_dependencies.stat.exists | lower }}" == false ]]; then
             npm ci --include=dev
             echo installed
           fi

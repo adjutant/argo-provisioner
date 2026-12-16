@@ -1,0 +1,5 @@
+---
+# Per attempt, in seconds. Ansible retries failed installs twice.
+package_install_timeout: 3600
+tool_install_timeout: 1800
+download_timeout: 600
