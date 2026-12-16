@@ -1,6 +1,8 @@
 ---
 # NetBSD 11.1 (11.0_2026Q3 packages)
-# Include the comp and man sets. Base provides OpenSSH and OpenSSL.
+# OpenJDK needs the xbase distribution set. It is separate from pkgin.
+netbsd_release: "11.1"
+netbsd_xbase_sha512: b977c87c7ed4b51c8faf4b2ee6758bb182bba89ff906bfead20c0936b8dfb5d679a46f22b8f0bc0c1b71ba4055049c3cf4c9512d7d21399115244f8b5e0d8542
 visudo_path: /usr/pkg/sbin/visudo
 
 os_packages:

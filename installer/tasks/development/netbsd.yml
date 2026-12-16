@@ -15,6 +15,46 @@
       check_mode: false
       failed_when: login.stdout != admin_user or login.stdout == 'root'
 
+    - name: Check for the X11 client libraries required by OpenJDK
+      ansible.builtin.stat:
+        path: /usr/X11R7/lib/libX11.so.7
+        follow: true
+      register: netbsd_x11
+      tags: packages
+
+    - name: Add xbase to guests installed without it
+      become: true
+      when: not netbsd_x11.stat.exists and not ansible_check_mode
+      tags: packages
+      block:
+        - name: Require the matching NetBSD release and architecture
+          ansible.builtin.command: uname -rm
+          register: netbsd_system
+          changed_when: false
+          failed_when: netbsd_system.stdout != netbsd_release ~ ' amd64'
+
+        - name: Allocate a temporary archive
+          ansible.builtin.tempfile:
+            suffix: .tar.xz
+          register: xbase_archive
+
+        - name: Download and verify the NetBSD xbase set
+          ansible.builtin.get_url:
+            url: "https://cdn.netbsd.org/pub/NetBSD/NetBSD-{{ netbsd_release }}/amd64/binary/sets/xbase.tar.xz"
+            checksum: "sha512:{{ netbsd_xbase_sha512 }}"
+            dest: "{{ xbase_archive.path }}"
+
+        - name: Extract xbase using the system tar
+          ansible.builtin.command:
+            argv: [tar, -xpf, "{{ xbase_archive.path }}"]
+            chdir: /
+      always:
+        - name: Remove the temporary archive
+          ansible.builtin.file:
+            path: "{{ xbase_archive.path }}"
+            state: absent
+          when: xbase_archive.path is defined
+
     - name: Install guest packages
       become: true
       community.general.pkgin:
