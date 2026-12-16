@@ -27,11 +27,9 @@ def respond(fd):
     deadline = time.monotonic() + 180
     for prompt, answer in [
         (b"(S)hell?", b"s"),
-        (b"# ", b"mount -t cd9660 /dev/cd0a /mnt && cp /mnt/install.conf /mnt/disklabel / && "
-                 b"chmod 644 /disklabel && "
-                 b"umount /mnt && /install -af /install.conf && "
-                 b"hostname -s > /mnt/etc/myname && "
-                 b"echo 'pkg_add -I python%3' >> /mnt/etc/rc.firsttime && reboot"),
+        (b"# ", b"mount -t cd9660 /dev/cd0a /mnt && "
+                 b"cp /mnt/install.conf /mnt/disklabel /mnt/argo.sh / && "
+                 b"umount /mnt && sh /argo.sh"),
     ]:
         buf = b""
         while prompt not in buf:
@@ -46,6 +44,7 @@ def prepare(vm):
     signature = vm.work / "SHA256.sig"
     urlretrieve("https://cdn.openbsd.org/pub/OpenBSD/8.0/amd64/SHA256.sig", signature)
     vm.remaster({"/etc/boot.conf": vm.render("boot.conf"),
+                 "/argo.sh": vm.render("install.sh"),
                  "/disklabel": vm.render("disklabel"),
                  "/8.0/amd64/SHA256.sig": signature,
                  "/install.conf": vm.render("install.conf")},
