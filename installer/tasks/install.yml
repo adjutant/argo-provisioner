@@ -73,6 +73,10 @@
           ansible.builtin.raw: |
             set -e
             if [ ! -x {{ ansible_python_interpreter | quote }} ]; then
+              if [ -n {{ legacy_cache_url | default('') | quote }} ] &&
+                 grep -Fxq {{ ((legacy_cache_url | default('')) ~ '/openbsd') | quote }} /etc/installurl; then
+                export PKG_PATH="https://cdn.openbsd.org/pub/OpenBSD/$(uname -r)/packages/$(uname -m)/"
+              fi
               export FETCH_CMD={{ package_environment.FETCH_CMD | quote }}
               timeout -k 10 {{ tool_install_timeout | int }} pkg_add -I python%3 </dev/null
               test -x {{ ansible_python_interpreter | quote }}

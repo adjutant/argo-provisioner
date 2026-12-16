@@ -30,7 +30,9 @@ openbsd-core-01 = { ansible_host = "10.11.1.11" }
 
 [all.vars]
 package_cache_url = "http://10.10.1.1:8080"
-package_cache_tls_url = "https://taenarus.swarm:8443"
+# Match only URLs written by earlier Argo installers during migration.
+legacy_cache_url = "http://10.10.1.1:8080"
+legacy_cache_tls_url = "https://taenarus.swarm:8443"
 kvm_host = "localhost"
 kvm_uri = "qemu:///system"
 kvm_network = "styx"

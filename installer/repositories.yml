@@ -1,0 +1,8 @@
+---
+- name: Restore upstream package repositories on existing guests
+  hosts: all
+  remote_user: root
+  gather_facts: false
+  strategy: free
+  tasks:
+    - ansible.builtin.import_tasks: tasks/restore-repositories.yml

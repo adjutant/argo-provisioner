@@ -1,4 +1,7 @@
 ---
+- ansible.builtin.import_tasks: restore-repositories.yml
+  tags: [repositories, packages, sudo]
+
 - name: Configure shared SSH and sudo access
   vars:
     admin_key_file: "{{ playbook_dir }}/inventory/id_ed25519.pub"

@@ -89,6 +89,23 @@ Gentoo use the optional HTTP cache in `installer/inventory.toml`.
 Set `package_cache_url` to an empty string to skip caching on fresh installs.
 No installer requires a router certificate.
 
+### Existing guests
+
+Use the original cache addresses in `legacy_cache_url` and
+`legacy_cache_tls_url` to identify settings from older installs.
+Preview or apply the repair independently of provisioning.
+
+```sh
+./argo repositories --check --diff
+./argo repositories
+```
+
+The playbook backs up modified files and refreshes affected package
+indexes. It installs no upgrades. If an index refresh fails, retry with
+`./argo repositories -e refresh_repositories=true --limit ubuntu`,
+substituting the affected guest or group. The same migration runs before
+package installation during `setup`, `configure` and `access`.
+
 Gentoo prefers official binary packages by default, including for `sudo` and
 `ncdu`. The `ncdu` binary needs no Zig compiler. Portage falls back to source
 when a compatible binary is unavailable. Make and Ninja use six jobs for these

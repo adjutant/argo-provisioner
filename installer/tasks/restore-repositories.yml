@@ -1,0 +1,94 @@
+---
+# Undo only the routes written by earlier Argo installers. Arch's CacheServer
+# and Gentoo's distfile list already have independent upstream mirrors.
+# Each route gives a directory, filename pattern, old expression and replacement.
+- name: Restore upstream repositories before package operations
+  vars:
+    distro: "{{ group_names | first }}"
+    http_cache: "{{ legacy_cache_url | default(package_cache_url | default('')) | regex_replace('/+$', '') }}"
+    tls_cache: "{{ legacy_cache_tls_url | default(package_cache_tls_url | default('')) | regex_replace('/+$', '') }}"
+    old_url: "{{ (tls_cache if distro in ['netbsd', 'dragonflybsd'] else http_cache) | regex_escape }}"
+    routes:
+      ubuntu:
+        - [/etc/apt/sources.list.d, ubuntu.sources, '{{ old_url }}/ubuntu-security/', 'http://security.ubuntu.com/ubuntu/']
+        - [/etc/apt/sources.list.d, ubuntu.sources, '{{ old_url }}/ubuntu/', 'http://archive.ubuntu.com/ubuntu/']
+      debian:
+        - [/etc/apt, sources.list, '{{ old_url }}/debian-security\b', 'http://security.debian.org/debian-security']
+        - [/etc/apt, sources.list, '{{ old_url }}/debian\b(?!-security)', 'http://deb.debian.org/debian']
+      gentoo:
+        - [/etc/portage/binrepos.conf, '*.conf', '{{ old_url }}/gentoo/releases/', 'https://distfiles.gentoo.org/releases/']
+      fedora:
+        # Remove both the URL and the blank metalink override in each managed section.
+        - [/etc/dnf/repos.override.d, 90-argo.repo, '^\[(fedora|updates)\]\nmetalink=\nbaseurl={{ old_url }}/fedora/[^\n]*$', '# Restored vendor \1 mirrors']
+      opensuse:
+        - [/etc/zypp/services.d, '*.service', /etc/zypp/argo, /usr/share/zypp/local/service/openSUSE]
+        - [/etc/zypp/repos.d, '*.repo', '{{ old_url }}/opensuse/', 'http://cdn.opensuse.org/']
+      freebsd:
+        - [/usr/local/etc/pkg/repos, FreeBSD.conf, '{{ old_url }}/freebsd/([^\n]*\n(?:[ \t]+[^\n]*\n)*?[ \t]*)mirror_type: "none"', 'pkg+https://pkg.FreeBSD.org/\1mirror_type: "srv"']
+      dragonflybsd:
+        - [/usr/local/etc/pkg, pkg.conf, '^PKG_ENV: \{ SSL_CA_CERT_FILE: "/usr/local/etc/pkg/cache\.pem" \}\n?', '']
+        - [/usr/local/etc/pkg/repos, df-latest.conf, '{{ old_url }}/dragonflybsd/', 'https://mirror-master.dragonflybsd.org/dports/']
+      netbsd:
+        - [/usr/pkg/etc/pkgin, repositories.conf, '{{ old_url }}/netbsd/', 'https://cdn.netbsd.org/pub/pkgsrc/packages/']
+        - [/etc/openssl, certs.conf, '^path /etc/openssl/argo\n?', '']
+      openbsd:
+        - [/etc, installurl, '^{{ old_url }}/openbsd/?$', 'https://cdn.openbsd.org/pub/OpenBSD']
+  when:
+    - group_names | length == 1
+    - distro in routes
+    - old_url | length > 0
+  block:
+    - name: Locate existing repository settings
+      ansible.builtin.find:
+        paths: "{{ item[0] }}"
+        patterns: "{{ item[1] }}"
+      loop: "{{ routes.get(distro, []) }}"
+      loop_control:
+        label: "{{ item[0] }}/{{ item[1] }}"
+      register: repository_files
+
+    - name: Restore vendor URLs and trust settings in place
+      ansible.builtin.replace:
+        path: "{{ item.1.path }}"
+        regexp: "{{ item.0.item[2] }}"
+        replace: "{{ item.0.item[3] }}"
+        backup: true
+      loop: "{{ repository_files.results | default([]) | subelements('files', skip_missing=True) }}"
+      loop_control:
+        label: "{{ item.1.path }}"
+      register: restored
+
+    - name: Fail if a managed repository still directs requests to the old cache
+      ansible.builtin.find:
+        paths: "{{ item[0] }}"
+        patterns: "{{ item[1] }}"
+        contains: '^(?!\s*#).*{{ old_url }}/'
+      loop: "{{ routes.get(distro, []) }}"
+      loop_control:
+        label: "{{ item[0] }}/{{ item[1] }}"
+      when: not ansible_check_mode
+      register: remaining
+      failed_when: remaining.matched > 0
+
+    - name: Rebuild NetBSD certificate links after removing the private trust path
+      ansible.builtin.command: /usr/sbin/certctl rehash
+      when: distro == 'netbsd' and restored.changed
+
+    - name: Fetch the new upstream indexes after changing repositories
+      vars:
+        refresh:
+          ubuntu: apt-get -o APT::Update::Error-Mode=any update
+          debian: apt-get -o APT::Update::Error-Mode=any update
+          fedora: dnf --refresh makecache
+          opensuse: zypper --non-interactive refresh
+          freebsd: /usr/local/sbin/pkg update -f
+          dragonflybsd: /usr/local/sbin/pkg update -f
+          netbsd: /usr/pkg/bin/pkgin -y update
+      ansible.builtin.command: "{{ refresh[distro] }}"
+      when:
+        - distro in refresh
+        - restored.changed or refresh_repositories | default(false) | bool
+        - not ansible_check_mode
+      async: "{{ package_install_timeout }}"
+      poll: 5
+      retries: 2
