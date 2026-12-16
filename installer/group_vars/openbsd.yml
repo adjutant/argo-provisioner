@@ -1,6 +1,7 @@
 ---
-# First boot installs Python. Allow three 30-minute attempts plus boot and retry time.
+# Allow extra time for OpenBSD first boot and SSH readiness.
 guest_ready_timeout: 6000
+ansible_python_interpreter: /usr/local/bin/python3.14
 
 # Limit individual pkg_add downloads, including the initial sudo install.
 package_environment:

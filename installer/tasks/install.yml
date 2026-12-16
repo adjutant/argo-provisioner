@@ -54,6 +54,35 @@
             mode: cleanup
           when: launch is finished
 
+    - name: Bootstrap OpenBSD before the Python-based connection check
+      when: "'openbsd' in group_names and not ansible_check_mode"
+      block:
+        - name: Wait for the OpenBSD SSH banner
+          delegate_to: localhost
+          ansible.builtin.wait_for:
+            host: "{{ hostvars[inventory_hostname].ansible_host }}"
+            port: "{{ hostvars[inventory_hostname].ansible_port | default(22) }}"
+            search_regex: '^SSH-'
+            timeout: "{{ guest_ready_timeout | int }}"
+
+        - name: Install OpenBSD Python without a controlling terminal
+          vars:
+            ansible_user: root
+            ansible_ssh_extra_args: -o StrictHostKeyChecking=accept-new
+            ansible_ssh_use_tty: false
+          ansible.builtin.raw: |
+            set -e
+            if [ ! -x {{ ansible_python_interpreter | quote }} ]; then
+              export FETCH_CMD={{ package_environment.FETCH_CMD | quote }}
+              timeout -k 10 {{ tool_install_timeout | int }} pkg_add -I python%3 </dev/null
+              test -x {{ ansible_python_interpreter | quote }}
+              echo python-installed
+            fi
+          register: openbsd_python
+          changed_when: "'python-installed' in openbsd_python.stdout_lines"
+          retries: 2
+          delay: 5
+
     - name: Wait for the installed OS to accept the key and run Python
       ansible.builtin.wait_for_connection:
         timeout: "{{ guest_ready_timeout | int }}"

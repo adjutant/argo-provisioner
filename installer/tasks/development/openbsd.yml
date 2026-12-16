@@ -69,8 +69,8 @@
         dest: "~/.local/bin/{{ item.name }}"
         state: link
       loop:
-        - { name: python, src: /usr/local/bin/python3.14 }
-        - { name: python3, src: /usr/local/bin/python3.14 }
+        - { name: python, src: "{{ ansible_python_interpreter }}" }
+        - { name: python3, src: "{{ ansible_python_interpreter }}" }
       when: not ansible_check_mode
 
     - name: Resolve the latest nvm release

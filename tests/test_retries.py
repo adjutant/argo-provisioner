@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -11,6 +12,44 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class InstallerRetries(unittest.TestCase):
+    def test_openbsd_python_bootstrap(self):
+        with tempfile.TemporaryDirectory() as folder:
+            work = Path(folder)
+            pkg_add = work / "pkg_add"
+            pkg_add.write_text("""#!/bin/sh
+set -eu
+test "$*" = "-I python%3"
+test /dev/stdin -ef /dev/null
+test "$FETCH_CMD" = "/usr/bin/timeout -k 10 600 /usr/bin/ftp"
+echo attempt >> attempts
+test "$(wc -l < attempts)" -eq 3 || exit 1
+ln -s "$TEST_PYTHON" python-for-ansible
+""")
+            pkg_add.chmod(0o755)
+            source = (ROOT / "installer/tasks/install.yml").read_text()
+            task = source[source.index("        - name: Install OpenBSD Python"):
+                          source.index("    - name: Wait for the installed OS")]
+            play = work / "test.yml"
+            play.write_text("""- hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files: [all.yml, openbsd.yml]
+  tasks:
+""" + task.replace("delay: 5", "delay: 0") * 2)
+            for name in ("all.yml", "openbsd.yml"):
+                shutil.copy(ROOT / "installer/group_vars" / name, work)
+            runner = ["ansible-playbook"] if shutil.which("ansible-playbook") else [
+                "uv", "run", "--no-project", "--with", "ansible==15.1.0", "ansible-playbook"]
+            result = subprocess.run(
+                [*runner, "-i", "localhost,", str(play), "-e",
+                 f"ansible_python_interpreter={work}/python-for-ansible"],
+                cwd=work, env=dict(os.environ, PATH=f"{work}:{os.environ['PATH']}",
+                                   TEST_PYTHON=sys.executable, UV_OFFLINE="1", ANSIBLE_NOCOWS="1"),
+                capture_output=True, text=True, timeout=20)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual((work / "attempts").read_text().splitlines(), ["attempt"] * 3)
+            self.assertIn("changed=1", result.stdout)
+
     def test_media_attempts_and_exit_status(self):
         script = (ROOT / "installer/retry.sh").read_text()
         for cmd, expected, attempts in [("true", 0, 0), ("exit 23", 23, 3), ("sleep 5", 124, 3)]:

@@ -36,9 +36,12 @@ as soon as its own previous step succeeds. A slow build or a failed task on
 one guest leaves the others free to continue. Failures still make the run
 exit with a nonzero status.
 
-After first boot, Ansible waits up to 20 minutes for SSH and Python. OpenBSD
-gets 100 minutes to cover three 30-minute Python installation attempts and
-boot time. Override the limit in seconds with `-e guest_ready_timeout=3600`.
+After first boot, Ansible allows 20 minutes per readiness check, or 100 minutes
+on OpenBSD. Override the limit in seconds with `-e guest_ready_timeout=3600`.
+On OpenBSD, Ansible waits for SSH, installs missing Python over a noninteractive
+root connection, then checks that Python runs. The install gets three attempts
+of `tool_install_timeout` seconds each. Rerun `./argo setup --limit openbsd`
+to resume a matching installed guest.
 
 Argo retries failed download and package installation tasks twice. The third
 failure stops provisioning for that guest. Ansible defaults in
@@ -178,8 +181,8 @@ On OpenBSD the installer applies `wxallowed` to the filesystem containing
 
 The [per-OS installers](installer/autoinstall/) use Arch and Gentoo minimal
 media, Ubuntu Server, Debian netinst, Fedora Everything netinst, openSUSE Leap
-offline and the four BSD installation CDs. OpenBSD 8.0 downloads signed set
-checksums and installs Python on first boot. The guest scripts partition the
+offline and the four BSD installation CDs. The OpenBSD 8.0 media builder
+downloads signed set checksums. The guest scripts partition the
 whole virtual disk. Never run them on the host.
 
 For a standalone fresh installation on the KVM host, run
