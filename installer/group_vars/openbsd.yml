@@ -1,6 +1,6 @@
 ---
 # OpenBSD 8.0
-# Include comp80 and man80. Base provides OpenSSH, LibreSSL and tmux.
+# Include comp80, man80 and the xbase80 and xshare80 sets needed by the JDK.
 os_packages:
   - openssl%3.5
   - gnupg

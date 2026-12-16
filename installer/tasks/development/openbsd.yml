@@ -15,6 +15,37 @@
       check_mode: false
       failed_when: login.stdout != admin_user or login.stdout == 'root'
 
+    - name: Restore missing OpenBSD client libraries and data for the JDK
+      become: true
+      ansible.builtin.shell: |
+        set -eu
+        release=$(uname -r)
+        version=$(echo "$release" | tr -d .)
+        url="https://cdn.openbsd.org/pub/OpenBSD/$release/$(uname -m)"
+        set --
+        test -f /usr/X11R6/lib/libX11.a || set -- "$@" "xbase$version.tgz"
+        test -f /usr/X11R6/share/X11/rgb.txt || set -- "$@" "xshare$version.tgz"
+        if [ "$#" -eq 0 ]; then exit 0; fi
+        work=$(mktemp -d /tmp/xsets.XXXXXXXX)
+        cleanup() {
+          cd /
+          for file in SHA256.sig "$@"; do
+            if [ -f "$work/$file" ]; then rm "$work/$file"; fi
+          done
+          rmdir "$work"
+        }
+        trap 'cleanup "$@"' EXIT
+        cd "$work"
+        ftp -o SHA256.sig "$url/SHA256.sig"
+        for archive in "$@"; do ftp -o "$archive" "$url/$archive"; done
+        signify -C -p "/etc/signify/openbsd-$version-base.pub" -x SHA256.sig "$@"
+        cd /
+        for archive in "$@"; do tar -xzpf "$work/$archive"; done
+        echo restored
+      register: openbsd_sets
+      changed_when: "'restored' in openbsd_sets.stdout_lines"
+      tags: packages
+
     - name: Install guest packages
       become: true
       community.general.openbsd_pkg:
