@@ -23,12 +23,14 @@ def output(*args):
     return run(*args, stdout=subprocess.PIPE, text=True).stdout.strip()
 
 
-def cache_url(settings):
-    url = settings.get("package_cache_url", "").rstrip("/")
+def cache_url(settings, tls=False):
+    key = "package_cache_tls_url" if tls else "package_cache_url"
+    scheme = "https" if tls else "http"
+    url = settings.get(key, "").rstrip("/")
     if url:
         # This value goes into shell, kickstart, JSON and apt configuration.
-        if not re.fullmatch(r"http://[A-Za-z0-9][A-Za-z0-9.-]*(?::[0-9]+)?", url):
-            raise ValueError("Expected an HTTP package cache origin without a path")
+        if not re.fullmatch(scheme + r"://[A-Za-z0-9][A-Za-z0-9.-]*(?::[0-9]+)?", url):
+            raise ValueError(f"Expected a {scheme} origin without a path for {key}")
         if urlsplit(url).port == 0:
             raise ValueError("Invalid package cache port")
     return url
@@ -43,7 +45,8 @@ class Media:
         if len(groups) != 1 or not re.fullmatch("[a-z]+", groups[0]):
             raise ValueError("Expected exactly one OS group for this host")
         self.group = groups[0]
-        self.cache = cache_url(inventory["all"]["vars"])
+        self.cache = cache_url(inventory["all"]["vars"], self.group in ("netbsd", "dragonflybsd"))
+        self.cache_cert = args.inventory.parent / "inventory/package-cache.crt"
         self.ip = str(ipaddress.IPv4Address(inventory[self.group]["hosts"][self.name]["ansible_host"]))
         self.work = args.directory.resolve() / self.name
         self.volume = f"{self.name}.qcow2"
@@ -66,16 +69,22 @@ class Media:
         self.console = None
         self.nic = "virtio"
 
-    def render(self, filename, **values):
+    def render(self, filename):
         path = self.work / filename
         text = (self.recipe / filename).read_text()
+
         def select(match):
             cached, _, direct = match[1].partition("@ELSE@\n")
             return cached if self.cache else direct
 
         text = re.sub(r"(?ms)^@IF_CACHE@\n(.*?)^@END_CACHE@\n", select, text)
-        values.update(HOST=self.name, KEY=self.key, CACHE=self.cache,
-                      CACHE_HOST=urlsplit(self.cache).netloc)
+        origin = urlsplit(self.cache)
+        values = dict(HOST=self.name, KEY=self.key, CACHE=self.cache, CACHE_HOST=origin.netloc)
+        if "@CACHE_CERT@" in text:
+            # Embed only the public certificate, never any adjoining PEM data.
+            values["CACHE_CERT"] = output("openssl", "x509", "-in", self.cache_cert)
+            output("openssl", "verify", "-trusted", self.cache_cert, "-purpose", "sslserver",
+                   "-verify_hostname", origin.hostname, self.cache_cert)
         for key, value in values.items():
             text = text.replace(f"@{key}@", value)
         if re.search(r"@[A-Z_]+@", text):

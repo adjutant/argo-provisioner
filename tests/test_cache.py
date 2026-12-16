@@ -17,9 +17,29 @@ class CacheTest(unittest.TestCase):
         self.vm.name = "fixture-01"
         self.vm.cache = cache_url({"package_cache_url": "http://192.0.2.1:8080/"})
 
-    def render(self, group, filename, **values):
+    def render(self, group, filename):
         self.vm.recipe = HERE / "autoinstall" / group
-        return self.vm.render(filename, **values).read_text()
+        return self.vm.render(filename).read_text()
+
+    def test_tls(self):
+        with self.assertRaises(ValueError):
+            cache_url({"package_cache_tls_url": "http://cache.test"}, tls=True)
+        self.vm.cache = cache_url({"package_cache_tls_url": "https://cache.test:8443"}, tls=True)
+        self.vm.cache_cert = self.vm.work / "cache.crt"
+        subprocess.run(["openssl", "req", "-new", "-newkey", "ec", "-pkeyopt",
+                        "ec_paramgen_curve:prime256v1", "-x509", "-nodes", "-days", "1",
+                        "-addext", "subjectAltName=DNS:cache.test",
+                        "-subj", "/CN=cache.test", "-keyout", self.vm.work / "key",
+                        "-out", self.vm.cache_cert], check=True, capture_output=True)
+        for group, file in [("netbsd", "rc"), ("dragonflybsd", "install.sh")]:
+            script = self.render(group, file)
+            self.assertIn("https://cache.test:8443/" + group, script)
+            self.assertIn("BEGIN CERTIFICATE", script)
+            self.assertNotIn("PRIVATE KEY", script)
+            subprocess.run(["sh", "-n"], input=script, text=True, check=True)
+        self.vm.cache = ""
+        self.assertIn("https://cdn.netbsd.org", self.render("netbsd", "rc"))
+        self.assertNotIn("PKG_ENV", self.render("dragonflybsd", "install.sh"))
 
     def test_cache_origin(self):
         self.assertEqual(cache_url({}), "")

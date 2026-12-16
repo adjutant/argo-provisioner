@@ -1,2 +1,3 @@
 /installer/inventory/*.pub
 /installer/inventory/admin_password
+/installer/inventory/package-cache.crt
