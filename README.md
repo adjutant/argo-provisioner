@@ -87,7 +87,9 @@ Gentoo use the optional HTTP cache in `installer/inventory.toml`.
   with direct upstream fallback. Portage uses the upstream binary repository.
 
 Set `package_cache_url` to an empty string to skip caching on fresh installs.
-No installer requires a router certificate.
+No installer requires a router certificate. On Ubuntu, provisioning configures
+both the security server and the main Ubuntu archive for the signed security
+suite, so APT has a second source for missing package files.
 
 ### Existing guests
 

@@ -13,7 +13,7 @@ FILES = {
     "archlinux": [("/etc/pacman.d/mirrorlist", f"CacheServer = {HTTP}/$repo/os/$arch", HTTP)],
     "ubuntu": [("/etc/apt/sources.list.d/ubuntu.sources",
                 f"URIs: {HTTP}/ubuntu/\nSuites: test\n\nURIs: {HTTP}/ubuntu-security/",
-                "URIs: http://archive.ubuntu.com/ubuntu/\nSuites: test\n\nURIs: http://security.ubuntu.com/ubuntu/")],
+                "URIs: http://archive.ubuntu.com/ubuntu/\nSuites: test\n\nURIs: http://security.ubuntu.com/ubuntu/ http://archive.ubuntu.com/ubuntu/")],
     "debian": [("/etc/apt/sources.list",
                 f"deb {HTTP}/debian trixie main\ndeb {HTTP}/debian-security trixie-security main",
                 "deb http://deb.debian.org/debian trixie main\ndeb http://security.debian.org/debian-security trixie-security main")],
@@ -86,6 +86,15 @@ class RepositoryTest(unittest.TestCase):
             zypp = installer / "test-opensuse/etc/zypp"
             self.assertFalse(list(zypp.glob("*.d/*~")))
             self.assertEqual(len(list(zypp.glob("*~"))), 2)
+
+            # Guests first repaired to the single official security URI get the alternate too.
+            sources = installer / "test-ubuntu/etc/apt/sources.list.d/ubuntu.sources"
+            sources.write_text("URIs: http://security.ubuntu.com/ubuntu/\nSuites: test-security\n")
+            subprocess.run(["./argo", "repositories", "--limit", "ubuntu"], cwd=root,
+                           env=dict(os.environ, ANSIBLE_NOCOWS="1", UV_OFFLINE="1"),
+                           check=True, capture_output=True, timeout=30)
+            self.assertEqual(sources.read_text(), "URIs: http://security.ubuntu.com/ubuntu/ "
+                             "http://archive.ubuntu.com/ubuntu/\nSuites: test-security\n")
 
             # An unexpected override must not be reported as successfully restored.
             override = installer / "test-fedora/etc/dnf/repos.override.d/90-argo.repo"

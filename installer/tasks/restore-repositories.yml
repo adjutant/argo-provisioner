@@ -10,7 +10,11 @@
     old_url: "{{ (tls_cache if distro in ['netbsd', 'dragonflybsd'] else http_cache) | regex_escape }}"
     routes:
       ubuntu:
-        - [/etc/apt/sources.list.d, ubuntu.sources, '{{ old_url }}/ubuntu-security/', 'http://security.ubuntu.com/ubuntu/']
+        # Both publish the signed security pocket. A single backend may lack a new .deb.
+        - - /etc/apt/sources.list.d
+          - ubuntu.sources
+          - '^URIs: (?:{{ old_url }}/ubuntu-security/|http://security\.ubuntu\.com/ubuntu/)$'
+          - 'URIs: http://security.ubuntu.com/ubuntu/ http://archive.ubuntu.com/ubuntu/'
         - [/etc/apt/sources.list.d, ubuntu.sources, '{{ old_url }}/ubuntu/', 'http://archive.ubuntu.com/ubuntu/']
       debian:
         - [/etc/apt, sources.list, '{{ old_url }}/debian-security\b', 'http://security.debian.org/debian-security']
