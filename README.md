@@ -92,6 +92,11 @@ The router must be reachable during installation. Only some package managers
 support automatic fallback. Upstream-only sources and language tool downloads
 such as rustup and nvm still use the internet directly.
 
+Gentoo prefers compatible binary packages and installs `dev-lang/zig-bin:0.15`
+before resolving `ncdu`. If a future `ncdu` requires another Zig slot, update
+`ncdu_zig_package` in `installer/group_vars/gentoo.yml`. Source builds use
+six jobs in Make and Ninja, set in `installer/autoinstall/gentoo/make.conf`.
+
 ### Taenarus
 
 The OpenWrt `pacman-cache` service loads [the shared Nginx configuration](cache/taenarus.conf)

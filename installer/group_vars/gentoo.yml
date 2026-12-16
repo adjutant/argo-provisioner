@@ -1,6 +1,9 @@
 ---
-# Portage may spend hours compiling LLVM and its dependencies.
+# Allow time for source builds when compatible binaries are unavailable.
 package_install_timeout: 43200
+
+# ncdu 2.9.2 accepts Zig 0.15 from either zig or zig-bin.
+ncdu_zig_package: dev-lang/zig-bin:0.15
 
 # Stage 3 supplies the base toolchain. Use a non-minimal nano build.
 os_packages:
