@@ -1,8 +1,11 @@
 """Render the actual installer templates without using KVM or the network."""
+import json
 from pathlib import Path
+import runpy
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import Mock
 
 from installer.create import HERE, Media, cache_url
 
@@ -77,3 +80,24 @@ class CacheTest(unittest.TestCase):
         self.vm.cache = ""
         self.assertNotIn("installurl", self.render("openbsd", "install.sh"))
         self.assertNotIn("FreeBSD.conf", self.render("freebsd", "installerconfig"))
+
+    def test_rpm_media(self):
+        self.vm.linux = Mock()
+        self.vm.seed = Mock()
+        self.vm.label = "Fedora-E-dvd-x86_64-45"
+        for enabled in [True, False]:
+            if not enabled:
+                self.vm.cache = ""
+            self.vm.recipe = HERE / "autoinstall/fedora"
+            runpy.run_path(str(self.vm.recipe / "prepare.py"))["prepare"](self.vm)
+            cmdline = self.vm.linux.call_args.args[2]
+            self.assertEqual("inst.repo=http://192.0.2.1:8080/fedora/releases/45/" in cmdline, enabled)
+            self.assertEqual("repos.override.d" in self.render("fedora", "ks.cfg"), enabled)
+            self.vm.recipe = HERE / "autoinstall/opensuse"
+            runpy.run_path(str(self.vm.recipe / "prepare.py"))["prepare"](self.vm)
+            data = json.loads(self.vm.seed.call_args.args[1].read_text())
+            scripts = data["scripts"]["post"]
+            self.assertEqual(len(scripts), 2 if enabled else 1)
+            if enabled:
+                self.assertIn(self.vm.cache + "/opensuse", scripts[1]["content"])
+                subprocess.run(["sh", "-n"], input=scripts[1]["content"], text=True, check=True)
