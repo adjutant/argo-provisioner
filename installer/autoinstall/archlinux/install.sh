@@ -14,6 +14,10 @@ mkfs.ext4 "${disk}3"
 mount "${disk}3" /mnt
 mkdir -p /mnt/boot
 mount "${disk}1" /mnt/boot
+@IF_CACHE@
+# pacstrap uses the live mirrorlist and copies it into the installed system.
+sed -i '1i CacheServer = @CACHE@/$repo/os/$arch' /etc/pacman.d/mirrorlist
+@END_CACHE@
 pacstrap -K /mnt base linux grub openssh python
 genfstab -U /mnt > /mnt/etc/fstab
 grep -Eq '^[^#]+[[:space:]]swap[[:space:]]' /mnt/etc/fstab

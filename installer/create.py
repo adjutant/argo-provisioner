@@ -9,6 +9,7 @@ import runpy
 import subprocess
 import time
 import tomllib
+from urllib.parse import urlsplit
 import xml.etree.ElementTree as ET
 
 HERE = Path(__file__).resolve().parent
@@ -22,6 +23,17 @@ def output(*args):
     return run(*args, stdout=subprocess.PIPE, text=True).stdout.strip()
 
 
+def cache_url(settings):
+    url = settings.get("package_cache_url", "").rstrip("/")
+    if url:
+        # This value goes into shell, kickstart, JSON and apt configuration.
+        if not re.fullmatch(r"http://[A-Za-z0-9][A-Za-z0-9.-]*(?::[0-9]+)?", url):
+            raise ValueError("Expected an HTTP package cache origin without a path")
+        if urlsplit(url).port == 0:
+            raise ValueError("Invalid package cache port")
+    return url
+
+
 class Media:
     def __init__(self, args, inventory):
         self.name = args.host
@@ -31,6 +43,7 @@ class Media:
         if len(groups) != 1 or not re.fullmatch("[a-z]+", groups[0]):
             raise ValueError("Expected exactly one OS group for this host")
         self.group = groups[0]
+        self.cache = cache_url(inventory["all"]["vars"])
         self.ip = str(ipaddress.IPv4Address(inventory[self.group]["hosts"][self.name]["ansible_host"]))
         self.work = args.directory.resolve() / self.name
         self.volume = f"{self.name}.qcow2"
@@ -53,10 +66,15 @@ class Media:
         self.console = None
         self.nic = "virtio"
 
-    def render(self, filename):
+    def render(self, filename, **values):
         path = self.work / filename
         text = (self.recipe / filename).read_text()
-        path.write_text(text.replace("@HOST@", self.name).replace("@KEY@", self.key))
+        text = re.sub(r"(?ms)^@IF_CACHE@\n(.*?)^@END_CACHE@\n", r"\1" if self.cache else "", text)
+        for key, value in dict(HOST=self.name, KEY=self.key, CACHE=self.cache, **values).items():
+            text = text.replace(f"@{key}@", value)
+        if re.search(r"@[A-Z_]+@", text):
+            raise ValueError(f"Unresolved template value in {filename}")
+        path.write_text(text)
         return path
 
     def linux(self, kernel, initrd, cmdline, extra=None):

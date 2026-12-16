@@ -29,6 +29,7 @@ netbsd-core-01 = { ansible_host = "10.11.1.12" }
 openbsd-core-01 = { ansible_host = "10.11.1.11" }
 
 [all.vars]
+package_cache_url = "http://10.10.1.1:8080"
 kvm_host = "localhost"
 kvm_uri = "qemu:///system"
 kvm_network = "styx"

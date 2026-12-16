@@ -19,7 +19,9 @@ base=https://distfiles.gentoo.org/releases/amd64/autobuilds
 curl -fsSL "$base/latest-stage3-amd64-openrc.txt" -o latest
 stage=$(awk '/^[0-9]+T[0-9]+Z\/stage3-amd64-openrc-.*tar.xz / {print $1; exit}' latest)
 test -n "$stage"
-curl -fsSL "$base/$stage" -o stage.tar.xz
+if [[ -z '@CACHE@' ]] || ! curl -fsSL --connect-timeout 5 "@CACHE@/gentoo/releases/amd64/autobuilds/$stage" -o stage.tar.xz; then
+    curl -fsSL "$base/$stage" -o stage.tar.xz
+fi
 curl -fsSL "$base/$stage.asc" -o stage.asc
 gpg --batch --import /usr/share/openpgp-keys/gentoo-release.asc
 gpg --batch --verify stage.asc stage.tar.xz
@@ -42,6 +44,16 @@ for dir in proc sys dev run; do
 done
 cat > tmp/bootstrap.sh <<'CHROOT'
 source /etc/profile
+@IF_CACHE@
+echo 'GENTOO_MIRRORS="@CACHE@/gentoo https://distfiles.gentoo.org"' >> /etc/portage/make.conf
+# Keep the stage's profile, architecture and signature policy.
+mkdir -p /etc/portage/binrepos.conf
+for conf in /usr/share/portage/config/binrepos.conf/*.conf /etc/portage/binrepos.conf/*.conf; do
+    [[ -f $conf ]] || continue
+    sed 's|https://distfiles.gentoo.org/releases/|@CACHE@/gentoo/releases/|g' "$conf" > /tmp/binrepo
+    cp /tmp/binrepo "/etc/portage/binrepos.conf/${conf##*/}"
+done
+@END_CACHE@
 emerge-webrsync
 echo "en_US.UTF-8 UTF-8" > /etc/locale.gen
 mkdir -p /etc/portage/package.use
