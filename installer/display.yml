@@ -1,10 +1,10 @@
 ---
-- name: Add local SPICE to saved inventory guest definitions
+- name: Configure loopback SPICE in saved guest definitions
   hosts: all
   gather_facts: false
   strategy: free
   tasks:
-    - name: Validate the guest and add the console for its next cold start
+    - name: Validate the guest and configure the console for its next cold start
       delegate_to: "{{ kvm_host }}"
       ansible.builtin.command:
         argv:
@@ -22,4 +22,4 @@
           - "{{ kvm_disk_pool }}"
       check_mode: false
       register: display
-      changed_when: "'Added local SPICE' in display.stdout_lines or 'Would add local SPICE' in display.stdout_lines"
+      changed_when: "'Configured loopback SPICE' in display.stdout_lines or 'Would configure loopback SPICE' in display.stdout_lines"

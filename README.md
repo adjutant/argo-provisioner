@@ -171,15 +171,30 @@ The launcher updates both copies with the generated MAC before first boot.
 Defaults are 4 vCPUs, 8 GiB RAM and one 74 GiB disk per new VM. Override with
 `vm_cpus`, `vm_memory_mib` and `vm_disk_gib`. Pool ownership stays unchanged.
 
-New guests expose the VGA text console in local virt-manager during installation
-and after disk boot. SPICE uses libvirt's local connection with no listening
-port. The serial console remains available and guests stay desktop-free.
+### Graphical console
 
-For existing guests, preview with `./argo display --check` and apply with
-`./argo display`. Use `--limit` to select guests. This changes only the saved
-definition, preserves existing local SPICE displays and refuses conflicting
-display settings. Running guests pick up the console on their next full
-shutdown and start. An in-guest reboot does not reload the definition.
+Connect virt-manager to the KVM host using QEMU/KVM over SSH. Each new
+guest gets a SPICE port allocated by libvirt on the host's loopback address
+(`127.0.0.1`). Virt-manager tunnels it over SSH using `nc` on the KVM host.
+No LAN port needs to be opened. Local processes on the KVM host can also
+reach these ports, so use this on a trusted host. The VGA text console and
+serial console remain available without installing a desktop.
+
+For existing guests, preview and apply the saved display change.
+
+```sh
+./argo display --check
+./argo display
+```
+
+This adds a missing display or migrates Argo's old `listen type="none"`
+configuration. It leaves compatible displays alone and refuses conflicting
+settings. Running guests keep their current display until a full shutdown and
+start. When ready to interrupt guest sessions, run
+`./argo shutdown && ./argo start`. Use the same `--limit` on each command
+to change only selected guests. An in-guest reboot keeps the old display.
+
+### Guest partitions
 
 Every new VM gets one 8 GiB swap partition on that disk. Root takes the
 remaining space after boot partitions and alignment. Existing guests keep

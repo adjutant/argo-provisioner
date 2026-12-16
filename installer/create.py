@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepare, install or configure an inventory guest's local display."""
+"""Prepare, install or configure an inventory guest's SPICE display."""
 import argparse
 import ipaddress
 import os
@@ -131,45 +131,61 @@ def require_spice(virsh, machine="pc"):
         raise ValueError(f"KVM does not advertise SPICE support for {machine}")
 
 
+# virt-manager forwards this endpoint through its qemu+ssh connection.
+SPICE_LISTEN = {"type": "address", "address": "127.0.0.1"}
+
+
 def add_spice(devices):
-    # Local virt-manager opens the display through libvirt, without a listening port.
-    graphics = ET.SubElement(devices, "graphics", type="spice")
-    ET.SubElement(graphics, "listen", type="none")
+    graphics = ET.SubElement(devices, "graphics", type="spice", autoport="yes", port="-1")
+    ET.SubElement(graphics, "listen", SPICE_LISTEN)
 
 
-def local_spice(root):
+def loopback_spice(root):
     graphics = root.findall("devices/graphics")
     if not graphics:
         return False
     device = graphics[0]
-    if (len(graphics) != 1 or device.get("type") != "spice"
-            or device.get("listen") or device.get("socket")
-            or [node.attrib for node in device.findall("listen")] != [{"type": "none"}]):
-        raise ValueError("Refusing to replace an existing graphics configuration")
-    return True
+    listeners = [node.attrib for node in device.findall("listen")]
+    if len(graphics) == 1 and device.get("type") == "spice" and not device.get("socket"):
+        # Libvirt can omit port=-1 or duplicate the address on the parent.
+        if (listeners == [SPICE_LISTEN] and device.get("autoport") == "yes"
+                and device.get("listen", "127.0.0.1") == "127.0.0.1"
+                and device.get("port", "-1") == "-1"):
+            return True
+        # Only migrate the old Argo file-descriptor-only console.
+        if (listeners == [{"type": "none"}] and len(device) == 1
+                and set(device.attrib) <= {"type", "autoport", "port", "tlsPort"}
+                and device.get("autoport", "no") == "no"
+                and all(device.get(k, "0") in ("0", "-1") for k in ("port", "tlsPort"))):
+            return False
+    raise ValueError("Refusing to replace an existing graphics configuration")
 
 
 def configure_display(virsh, name, saved, mode):
-    if local_spice(saved):
-        print("Local SPICE already configured")
+    if loopback_spice(saved):
+        print("Loopback SPICE already configured")
         return
     if saved.find("devices/video/model[@type='vga']") is None:
         raise ValueError("Expected the existing VGA console")
     require_spice(virsh, saved.find("os/type").attrib["machine"])
-    add_spice(saved.find("devices"))
+    devices = saved.find("devices")
+    previous = devices.find("graphics")
+    if previous is not None:
+        devices.remove(previous)
+    add_spice(devices)
     with tempfile.NamedTemporaryFile(suffix=".xml") as xml:
         ET.ElementTree(saved).write(xml, encoding="utf-8")
         xml.flush()
         run("virt-xml-validate", xml.name, "domain")
         if mode == "check":
-            print("Would add local SPICE")
+            print("Would configure loopback SPICE")
             return
         # Redefine only the persistent XML. Never change guest power here.
         run(*virsh, "define", xml.name, "--validate")
     result = ET.fromstring(output(*virsh, "dumpxml", name, "--inactive"))
-    if result.findtext("uuid") != saved.findtext("uuid") or not local_spice(result):
+    if result.findtext("uuid") != saved.findtext("uuid") or not loopback_spice(result):
         raise ValueError("Could not verify the saved SPICE display")
-    print("Added local SPICE")
+    print("Configured loopback SPICE")
 
 
 def domain(vm, args):
@@ -284,7 +300,7 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--create", action="store_true", help="install a new VM only")
     mode.add_argument("--ensure", action="store_true", help="install or start a matching VM")
-    mode.add_argument("--display", choices=["check", "apply"], help="add local SPICE to a saved VM")
+    mode.add_argument("--display", choices=["check", "apply"], help="configure loopback SPICE on a saved VM")
     args = parser.parse_args()
     inventory = tomllib.loads(args.inventory.read_text())
     settings = inventory["all"]["vars"]

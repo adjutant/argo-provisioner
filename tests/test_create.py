@@ -59,8 +59,8 @@ kvm_network = "lab"
         if args[3] == "define":
             xml = ET.parse(args[4])
             graphics, = xml.findall("devices/graphics")
-            self.assertEqual(graphics.attrib, {"type": "spice"})
-            self.assertEqual(graphics.find("listen").attrib, {"type": "none"})
+            self.assertEqual(graphics.attrib, {"type": "spice", "autoport": "yes", "port": "-1"})
+            self.assertEqual(graphics.find("listen").attrib, {"type": "address", "address": "127.0.0.1"})
             self.assertEqual(xml.find("devices/video/model").get("type"), "vga")
             self.assertEqual(xml.find("devices/console/target").get("type"), "serial")
             nic = xml.find("devices/interface")
@@ -127,15 +127,54 @@ kvm_network = "lab"
             self.launch(running)
             self.assertEqual([call[0] for call in self.calls], ["define"])
             result = ET.fromstring(self.domain)
-            self.assertTrue(create.local_spice(result))
+            self.assertTrue(create.loopback_spice(result))
             result.find("devices").remove(result.find("devices/graphics"))
             self.assertEqual(ET.tostring(result), ET.tostring(xml))
 
         self.calls.clear()
-        self.domain = expected.replace('type="none"', 'type="address"')
+        self.domain = expected.replace('127.0.0.1', '0.0.0.0')
         with self.assertRaisesRegex(ValueError, "graphics"):
             self.launch(running=True)
         self.assertFalse(self.calls)
+
+    def test_migrate_old_spice_and_accept_normalized_inactive_xml(self):
+        self.argv.extend(["--iso-dir", str(self.root / "media")])
+        self.launch()
+        root = ET.fromstring(self.domain)
+        graphics = root.find("devices/graphics")
+        graphics.clear()
+        graphics.attrib.update(type="spice", autoport="no")
+        ET.SubElement(graphics, "listen", type="none")
+        self.domain = ET.tostring(root, encoding="unicode")
+        self.calls.clear()
+        self.argv.remove("--ensure")
+        self.argv.extend(["--display", "check"])
+        self.launch(running=True)
+        self.assertFalse(self.calls)
+        self.argv[-1] = "apply"
+        self.launch(running=True)
+        self.assertEqual([c[0] for c in self.calls], ["define"])
+        normalized = ET.fromstring(self.domain)
+        graphics = normalized.find("devices/graphics")
+        del graphics.attrib["port"]
+        graphics.set("listen", "127.0.0.1")
+        self.domain = ET.tostring(normalized, encoding="unicode")
+        self.calls.clear()
+        self.launch(running=True)
+        self.assertFalse(self.calls)
+
+    def test_display_rejects_other_console_settings(self):
+        for graphics in (
+            '<graphics type="vnc"><listen type="none"/></graphics>',
+            '<graphics type="spice"><listen type="socket"/></graphics>',
+            '<graphics type="spice" port="5910"><listen type="none"/></graphics>',
+            '<graphics type="spice"><listen type="none"/><gl enable="yes"/></graphics>',
+            '<graphics type="spice" autoport="yes" listen="0.0.0.0">'
+            '<listen type="address" address="127.0.0.1"/></graphics>',
+            '<graphics type="spice"><listen type="none"/></graphics><graphics type="vnc"/>',
+        ):
+            with self.subTest(graphics=graphics), self.assertRaisesRegex(ValueError, "graphics"):
+                create.loopback_spice(ET.fromstring(f"<domain><devices>{graphics}</devices></domain>"))
 
     def test_display_never_creates_a_missing_guest(self):
         self.argv.remove("--ensure")
