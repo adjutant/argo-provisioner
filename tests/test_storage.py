@@ -12,13 +12,18 @@ class StorageTest(unittest.TestCase):
         mocks = """
 uname() { echo "$os_name"; }
 swapinfo() { echo "$swap"; }
-swapctl() { echo "$swap"; }
+swapctl() {
+    case ":$PATH:" in
+        *:/sbin:*) echo "$swap" ;;
+        *) exit 127 ;;
+    esac
+}
 df() { echo "$tmp"; }
 """
         return subprocess.run(
             ["sh", "-c", mocks + CHECK.replace("/proc/swaps", "")],
             input=swap, text=True, capture_output=True,
-            env={"os_name": os_name, "swap": swap, "tmp": tmp},
+            env={"os_name": os_name, "swap": swap, "tmp": tmp, "PATH": "/usr/bin:/bin"},
         )
 
     def test_active_devices(self):

@@ -2,6 +2,8 @@
 # Read-only checks on first boot. Allow for swap headers and filesystem overhead.
 set -eu
 export LC_ALL=C
+# NetBSD's non-interactive SSH sessions omit the system administration tools.
+export PATH="/sbin:/usr/sbin:$PATH"
 
 case $(uname -s) in
     Linux)
