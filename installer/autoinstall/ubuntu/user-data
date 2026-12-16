@@ -9,11 +9,14 @@ autoinstall:
     config:
       - {id: disk, type: disk, path: /dev/vda, ptable: gpt, grub_device: true, wipe: superblock-recursive}
       - {id: bios, type: partition, device: disk, size: 1M, flag: bios_grub}
+      - {id: boot, type: partition, device: disk, size: 2G}
       - {id: swap, type: partition, device: disk, size: 8G, flag: swap}
       - {id: root, type: partition, device: disk, size: -1}
+      - {id: boot-fs, type: format, volume: boot, fstype: ext4}
       - {id: swap-fs, type: format, volume: swap, fstype: swap}
       - {id: root-fs, type: format, volume: root, fstype: ext4}
       - {id: root-mount, type: mount, device: root-fs, path: /}
+      - {id: boot-mount, type: mount, device: boot-fs, path: /boot}
       - {id: swap-mount, type: mount, device: swap-fs, path: none}
   ssh:
     install-server: true
@@ -25,6 +28,7 @@ autoinstall:
     disable_root: false
     ssh_pwauth: false
   late-commands:
+    - echo 'tmpfs /tmp tmpfs rw,nosuid,nodev,mode=1777,size=2G 0 0' >> /target/etc/fstab
     - install -d -m 700 /target/root/.ssh
     - echo '@KEY@' > /target/root/.ssh/authorized_keys
     - echo 'PermitRootLogin prohibit-password' > /target/etc/ssh/sshd_config.d/00-bootstrap.conf

@@ -7,9 +7,17 @@
     "drives": [{
       "search": "/dev/vda",
       "partitions": [
+        {"filesystem": {"path": "/boot", "type": "ext4"}, "size": "2 GiB"},
         {"filesystem": {"path": "swap", "type": "swap"}, "size": "8 GiB"},
-        {"filesystem": {"path": "/"}, "size": {"min": "10 GiB"}}
+        {"filesystem": {"path": "/", "type": "ext4"}, "size": {"min": "10 GiB"}}
       ]
+    }]
+  },
+  "scripts": {
+    "post": [{
+      "name": "tmpfs.sh",
+      "chroot": true,
+      "content": "#!/bin/sh\necho 'tmpfs /tmp tmpfs rw,nosuid,nodev,mode=1777,size=2G 0 0' >> /etc/fstab\n"
     }]
   },
   "software": {
