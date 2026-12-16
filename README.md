@@ -225,8 +225,10 @@ Use current package indexes and the installation prerequisites in the guest's
 - Go uses automatic toolchain selection. C and C++ use native compilers.
   Java uses JDK 25 except on NetBSD, which uses JDK 21.
 
-The playbooks configure `~/.bashrc` and check tool versions. Open a new Bash
-session after provisioning. Package versions depend on the guest repositories.
+After installing packages, each playbook sets the administrator's login shell
+to Bash. Root keeps its original shell. The playbooks preserve existing startup
+files and load the development environment from `~/.bashrc` on interactive
+login. Reconnect over SSH after provisioning to pick up the changes.
 
 For a trusted TypeScript checkout on the guest, pass
 `-e typescript_project=/path/to/project`. This runs `npm ci --include=dev`

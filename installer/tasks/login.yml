@@ -1,0 +1,51 @@
+---
+# The BSDs install Bash with the development packages, after account creation.
+- name: Check Bash before changing the login shell
+  ansible.builtin.command: "{{ bash_path }} --version"
+  changed_when: false
+
+- name: Load user tools in interactive Bash sessions
+  ansible.builtin.blockinfile:
+    path: ~/.bashrc
+    create: true
+    marker: "# {mark} Argo development environment"
+    block: |
+      if [[ $- == *i* ]]; then
+        {{ build_env | trim | indent(2) }}
+        {{ node_env | trim | indent(2) }}
+        _argo_bashrc_loaded=1
+      fi
+
+- name: Preserve Bash's fallback login files when creating a profile
+  ansible.builtin.copy:
+    dest: ~/.bash_profile
+    force: false
+    content: |
+      if [[ -r ~/.bash_login ]]; then
+        . ~/.bash_login
+      elif [[ -r ~/.profile ]]; then
+        . ~/.profile
+      fi
+
+- name: Load Bash settings if the existing profile did not already load them
+  ansible.builtin.blockinfile:
+    path: ~/.bash_profile
+    create: true
+    marker: "# {mark} Argo login"
+    block: |
+      if [[ $- == *i* && -z ${_argo_bashrc_loaded:-} ]]; then
+        . ~/.bashrc
+      fi
+
+- name: Register the packaged Bash shell on BSD
+  become: true
+  ansible.builtin.lineinfile:
+    path: /etc/shells
+    line: "{{ bash_path }}"
+  when: bash_path.startswith(('/usr/local/', '/usr/pkg/'))
+
+- name: Set the administrator's login shell to Bash
+  become: true
+  ansible.builtin.user:
+    name: "{{ admin_user }}"
+    shell: "{{ bash_path }}"

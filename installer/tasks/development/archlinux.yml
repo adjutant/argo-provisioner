@@ -1,6 +1,7 @@
 ---
 - name: Provision the archlinux development environment
   vars:
+    bash_path: /usr/bin/bash
     build_env: |
       export JAVA_HOME="/usr/lib/jvm/java-25-openjdk"
       export PATH="$HOME/.local/bin:$JAVA_HOME/bin:$PATH"
@@ -85,14 +86,7 @@
       register: result
       changed_when: "'configured' in result.stdout_lines"
 
-    - name: Load user tools in interactive Bash sessions
-      ansible.builtin.blockinfile:
-        path: ~/.bashrc
-        create: true
-        marker: "# {mark} Argo development environment"
-        block: |
-          {{ build_env }}
-          {{ node_env }}
+    - ansible.builtin.import_tasks: ../login.yml
 
     - name: Verify native compilers, build tools and language runtimes
       ansible.builtin.command:
