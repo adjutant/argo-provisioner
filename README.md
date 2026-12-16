@@ -58,6 +58,53 @@ if Python reports a missing OpenSSL library, the repair first upgrades
 `security/openssl` and affected dependencies and checks Python TLS again.
 Omit `--tags sudo` to continue through package and developer tool installation.
 
+## Package cache
+
+Fresh installs use the cache configured in `installer/inventory.toml` and
+retain their package manager settings for later Ansible runs. Existing VMs
+keep their current repositories. Set both URLs to empty strings to build
+new guests with upstream defaults.
+
+- `package_cache_url` serves the six Linux distributions, FreeBSD and OpenBSD
+  on the trusted LAN. Arch keeps its normal mirrors for databases and fallback.
+  Gentoo uses the cache for stage archives, mirrored distfiles and binary packages.
+  Leap installs from DVD and uses the cache after installation.
+- `package_cache_tls_url` serves DragonFly BSD and NetBSD. Their installers
+  require OpenSSL and the public server certificate on the media builder.
+  To populate a new checkout from the trusted router, run
+  `ssh root@taenarus 'cat /etc/nginx/package-cache.crt' > installer/inventory/package-cache.crt`.
+  Git ignores this file. Renewing the certificate requires updating these
+  guests' trust files and the copy used for future installs.
+
+The router must be reachable during installation. Only some package managers
+support automatic fallback. Upstream-only sources and language tool downloads
+such as rustup and nvm still use the internet directly.
+
+### Taenarus
+
+The OpenWrt `pacman-cache` service loads [the shared Nginx configuration](cache/taenarus.conf)
+from `/etc/nginx/pacman-cache.conf`. Keep the USB mount guard in its init script.
+All ten systems share one 45 GiB cache. Nginx evicts least recently used files
+under pressure, targets 5 GiB free and removes objects unused for 60 days.
+Repository indexes bypass storage. Test a versioned package URL twice and
+look for `X-Cache-Status: HIT` on the second response.
+
+To update this router after reviewing the site configuration, run
+
+```sh
+ssh root@taenarus 'set -e
+  f=/etc/nginx/pacman-cache.conf
+  cat > "$f.next"
+  nginx -t -c "$f.next"
+  cp -p "$f" "$f.previous"
+  mv "$f.next" "$f"
+  nginx -c "$f" -s reload' < cache/taenarus.conf
+```
+
+To roll back, restore `/etc/nginx/pacman-cache.conf.previous` and repeat
+the syntax check and reload on the restored file. The original Arch-only
+configuration is saved separately as `/etc/nginx/pacman-cache.conf.pre-argo`.
+
 ## Guest power
 
 ```sh
