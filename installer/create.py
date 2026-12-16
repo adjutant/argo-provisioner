@@ -69,8 +69,14 @@ class Media:
     def render(self, filename, **values):
         path = self.work / filename
         text = (self.recipe / filename).read_text()
-        text = re.sub(r"(?ms)^@IF_CACHE@\n(.*?)^@END_CACHE@\n", r"\1" if self.cache else "", text)
-        for key, value in dict(HOST=self.name, KEY=self.key, CACHE=self.cache, **values).items():
+        def select(match):
+            cached, _, direct = match[1].partition("@ELSE@\n")
+            return cached if self.cache else direct
+
+        text = re.sub(r"(?ms)^@IF_CACHE@\n(.*?)^@END_CACHE@\n", select, text)
+        values.update(HOST=self.name, KEY=self.key, CACHE=self.cache,
+                      CACHE_HOST=urlsplit(self.cache).netloc)
+        for key, value in values.items():
             text = text.replace(f"@{key}@", value)
         if re.search(r"@[A-Z_]+@", text):
             raise ValueError(f"Unresolved template value in {filename}")

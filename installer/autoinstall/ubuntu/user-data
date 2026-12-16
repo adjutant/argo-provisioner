@@ -2,6 +2,17 @@
 autoinstall:
   version: 1
   locale: en_US.UTF-8
+@IF_CACHE@
+  apt:
+    geoip: false
+    mirror-selection:
+      primary:
+        - uri: @CACHE@/ubuntu/
+        - uri: http://archive.ubuntu.com/ubuntu/
+    security:
+      - arches: [amd64]
+        uri: @CACHE@/ubuntu-security/
+@END_CACHE@
   keyboard:
     layout: us
   storage:

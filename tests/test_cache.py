@@ -35,3 +35,15 @@ class CacheTest(unittest.TestCase):
         self.vm.cache = ""
         self.assertNotIn("CacheServer", self.render("archlinux", "install.sh"))
         self.assertNotIn("GENTOO_MIRRORS", self.render("gentoo", "install.sh"))
+
+    def test_apt(self):
+        debian = self.render("debian", "preseed.cfg")
+        self.assertIn("mirror/http/hostname string 192.0.2.1:8080", debian)
+        self.assertIn("apt-setup/security_host string 192.0.2.1:8080", debian)
+        self.assertNotIn("deb.debian.org", debian)
+        ubuntu = self.render("ubuntu", "user-data")
+        self.assertIn(self.vm.cache + "/ubuntu/", ubuntu)
+        self.assertIn(self.vm.cache + "/ubuntu-security/", ubuntu)
+        self.vm.cache = ""
+        self.assertIn("deb.debian.org", self.render("debian", "preseed.cfg"))
+        self.assertNotIn("mirror-selection", self.render("ubuntu", "user-data"))
