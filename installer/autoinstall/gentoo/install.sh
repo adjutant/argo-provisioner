@@ -4,14 +4,17 @@ exec >/dev/ttyS0 2>&1
 [[ -n $(ip route show default) ]] || dhcpcd -4 -w
 disk=/dev/vda
 test -b "$disk" && test ! -e "${disk}1" || exit 1
-printf ',8GiB,S\n,,L,*\n' | sfdisk "$disk"
+printf ',2GiB,L,*\n,8GiB,S\n,,L\n' | sfdisk "$disk"
 udevadm settle
-mkswap "${disk}1"
-swapon "${disk}1"
-mkfs.ext4 "${disk}2"
+mkfs.ext4 "${disk}1"
+mkswap "${disk}2"
+swapon "${disk}2"
+mkfs.ext4 "${disk}3"
 mkdir -p /mnt/gentoo
-mount "${disk}2" /mnt/gentoo
+mount "${disk}3" /mnt/gentoo
 cd /mnt/gentoo
+mkdir -p boot
+mount "${disk}1" boot
 base=https://distfiles.gentoo.org/releases/amd64/autobuilds
 curl -fsSL "$base/latest-stage3-amd64-openrc.txt" -o latest
 stage=$(awk '/^[0-9]+T[0-9]+Z\/stage3-amd64-openrc-.*tar.xz / {print $1; exit}' latest)
@@ -24,8 +27,10 @@ tar xpf stage.tar.xz --xattrs-include='*.*' --numeric-owner
 rm latest stage.tar.xz stage.asc
 cp -L /etc/resolv.conf etc/resolv.conf
 cat > etc/fstab <<FSTAB
-${disk}2 / ext4 defaults 0 1
-${disk}1 none swap sw 0 0
+${disk}3 / ext4 defaults 0 1
+${disk}1 /boot ext4 defaults 0 2
+${disk}2 none swap sw 0 0
+tmpfs /tmp tmpfs rw,nosuid,nodev,mode=1777,size=2G 0 0
 FSTAB
 echo '@HOST@' > etc/hostname
 echo 'hostname="@HOST@"' > etc/conf.d/hostname
