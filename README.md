@@ -91,6 +91,23 @@ The launcher updates both copies with the generated MAC before first boot.
 Defaults are 4 vCPUs, 8 GiB RAM and one 74 GiB disk per new VM. Override with
 `vm_cpus`, `vm_memory_mib` and `vm_disk_gib`. Pool ownership stays unchanged.
 
+Every new VM gets one 8 GiB swap partition on that disk. Root takes the
+remaining space after boot partitions and alignment. Existing guests keep
+their current partitions.
+
+| Guests | `/boot` | Root at 74 GiB | `/tmp` |
+| --- | --- | --- | --- |
+| All six Linux distributions | 2 GiB ext4 | ~64 GiB ext4 | 2 GiB tmpfs |
+| DragonFly BSD | 2 GiB UFS | ~64 GiB HAMMER2 | 2 GiB tmpfs |
+| FreeBSD | On root | ~66 GiB UFS2 | 2 GiB tmpfs |
+| NetBSD | On root | ~66 GiB FFSv2 | 2 GiB tmpfs |
+| OpenBSD | On root | ~66 GiB FFS2 | 2 GiB MFS |
+
+On first boot Ansible checks active disk swap and the memory-backed `/tmp`
+before installing developer tools. Use `TMPDIR=/var/tmp` for larger builds.
+On OpenBSD the installer applies `wxallowed` to the filesystem containing
+`/usr/local`, which in this layout is root.
+
 The [per-OS installers](installer/autoinstall/) use Arch and Gentoo minimal
 media, Ubuntu Server, Debian netinst, Fedora Everything netinst, openSUSE Leap
 offline and the four BSD installation CDs. OpenBSD 8.0 downloads signed set
