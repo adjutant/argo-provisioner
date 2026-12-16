@@ -107,6 +107,43 @@ kvm_network = "lab"
         self.assertFalse(self.calls)
         self.assertFalse((self.root / self.name).exists())
 
+    def test_display_only_changes_the_saved_xml_once_without_power_operations(self):
+        self.argv.extend(["--iso-dir", str(self.root / "media")])
+        self.launch()
+        expected = self.domain
+        xml = ET.fromstring(expected)
+        devices = xml.find("devices")
+        devices.remove(devices.find("graphics"))
+        self.argv.remove("--ensure")
+        self.argv.extend(["--display", "check"])
+        for running in (True, False):
+            self.domain = ET.tostring(xml, encoding="unicode")
+            self.calls.clear()
+            self.argv[-1] = "check"
+            self.launch(running)
+            self.assertFalse(self.calls)
+            self.argv[-1] = "apply"
+            self.launch(running)
+            self.launch(running)
+            self.assertEqual([call[0] for call in self.calls], ["define"])
+            result = ET.fromstring(self.domain)
+            self.assertTrue(create.local_spice(result))
+            result.find("devices").remove(result.find("devices/graphics"))
+            self.assertEqual(ET.tostring(result), ET.tostring(xml))
+
+        self.calls.clear()
+        self.domain = expected.replace('type="none"', 'type="address"')
+        with self.assertRaisesRegex(ValueError, "graphics"):
+            self.launch(running=True)
+        self.assertFalse(self.calls)
+
+    def test_display_never_creates_a_missing_guest(self):
+        self.argv.remove("--ensure")
+        self.argv.extend(["--display", "apply"])
+        with self.assertRaises(SystemExit):
+            self.launch()
+        self.assertFalse(self.calls)
+
     def test_existing_volume_stops_before_install(self):
         (self.pool / "fixture-01.qcow2").touch()
         with self.assertRaises(SystemExit):

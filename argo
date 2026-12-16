@@ -2,9 +2,9 @@
 set -eu
 cd "$(dirname "$0")"
 case "${1:-}" in
-    setup|install|access|configure) playbook=$1 ;;
+    setup|install|access|configure|display) playbook=$1 ;;
     status|start|shutdown) playbook=power ;;
-    *) echo "Usage: ./argo {setup|install|access|configure|status|start|shutdown} [Ansible options]" >&2; exit 2 ;;
+    *) echo "Usage: ./argo {setup|install|access|configure|display|status|start|shutdown} [Ansible options]" >&2; exit 2 ;;
 esac
 action=$1
 shift

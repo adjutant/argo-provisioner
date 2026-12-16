@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepare or install one fresh x86_64 KVM guest from inventory."""
+"""Prepare, install or configure an inventory guest's local display."""
 import argparse
 import ipaddress
 import os
@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import runpy
 import subprocess
+import tempfile
 import time
 import tomllib
 from urllib.parse import urlsplit
@@ -144,6 +145,41 @@ def add_spice(devices):
     ET.SubElement(graphics, "listen", type="none")
 
 
+def local_spice(root):
+    graphics = root.findall("devices/graphics")
+    if not graphics:
+        return False
+    device = graphics[0]
+    if (len(graphics) != 1 or device.get("type") != "spice"
+            or device.get("listen") or device.get("socket")
+            or [node.attrib for node in device.findall("listen")] != [{"type": "none"}]):
+        raise ValueError("Refusing to replace an existing graphics configuration")
+    return True
+
+
+def configure_display(virsh, name, saved, mode):
+    if local_spice(saved):
+        print("Local SPICE already configured")
+        return
+    if saved.find("devices/video/model[@type='vga']") is None:
+        raise ValueError("Expected the existing VGA console")
+    require_spice(virsh, saved.find("os/type").attrib["machine"])
+    add_spice(saved.find("devices"))
+    with tempfile.NamedTemporaryFile(suffix=".xml") as xml:
+        ET.ElementTree(saved).write(xml, encoding="utf-8")
+        xml.flush()
+        run("virt-xml-validate", xml.name, "domain")
+        if mode == "check":
+            print("Would add local SPICE")
+            return
+        # Redefine only the persistent XML. Never change guest power here.
+        run(*virsh, "define", xml.name, "--validate")
+    result = ET.fromstring(output(*virsh, "dumpxml", name, "--inactive"))
+    if result.findtext("uuid") != saved.findtext("uuid") or not local_spice(result):
+        raise ValueError("Could not verify the saved SPICE display")
+    print("Added local SPICE")
+
+
 def domain(vm, args):
     root = ET.Element("domain", type="kvm")
     add = ET.SubElement
@@ -219,6 +255,8 @@ def reuse(virsh, vm, args, mac):
         raise ValueError(f"Unexpected state for {vm.name}: {state}")
     for flags in ([["--inactive"], []] if state == "running" else [["--inactive"]]):
         xml = ET.fromstring(output(*virsh, "dumpxml", vm.name, *flags))
+        if flags:
+            saved = xml
         disks = xml.findall("devices/disk")
         source = xml.find("devices/disk/source")
         nic = xml.find("devices/interface/source")
@@ -229,6 +267,8 @@ def reuse(virsh, vm, args, mac):
                 or nic is None or nic.get("network") != args.network
                 or address is None or address.get("address") != mac):
             raise ValueError(f"Refusing to reuse mismatched or installing domain {vm.name}")
+    if args.display:
+        return configure_display(virsh, vm.name, saved, args.display)
     if state == "shut off":
         run(*virsh, "start", vm.name)
     else:
@@ -252,6 +292,7 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--create", action="store_true", help="install a new VM only")
     mode.add_argument("--ensure", action="store_true", help="install or start a matching VM")
+    mode.add_argument("--display", choices=["check", "apply"], help="add local SPICE to a saved VM")
     args = parser.parse_args()
     inventory = tomllib.loads(args.inventory.read_text())
     settings = inventory["all"]["vars"]
@@ -262,7 +303,7 @@ def main():
     if min(args.cpus, args.memory, args.size) <= 0 or not args.network or not args.pool:
         parser.error("Invalid resources or network")
     vm = Media(args, inventory)
-    live = args.create or args.ensure
+    live = args.create or args.ensure or args.display
     if live:
         if not args.uri or not os.access("/dev/kvm", os.R_OK | os.W_OK):
             parser.error("Installation requires --uri and local KVM access")
@@ -276,6 +317,8 @@ def main():
             if args.create:
                 parser.error("Domain already exists")
             return reuse(virsh, vm, args, old.attrib["mac"])
+        if args.display:
+            parser.error("Display configuration requires an existing guest")
         if os.path.lexists(disk_dir / vm.volume):
             parser.error(f"Refusing to overwrite {disk_dir / vm.volume}")
         require_spice(virsh)

@@ -166,6 +166,12 @@ New guests expose the VGA text console in local virt-manager during installation
 and after disk boot. SPICE uses libvirt's local connection with no listening
 port. The serial console remains available and guests stay desktop-free.
 
+For existing guests, preview with `./argo display --check` and apply with
+`./argo display`. Use `--limit` to select guests. This changes only the saved
+definition, preserves existing local SPICE displays and refuses conflicting
+display settings. Running guests pick up the console on their next full
+shutdown and start. An in-guest reboot does not reload the definition.
+
 Every new VM gets one 8 GiB swap partition on that disk. Root takes the
 remaining space after boot partitions and alignment. Existing guests keep
 their current partitions.

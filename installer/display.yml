@@ -1,0 +1,25 @@
+---
+- name: Add local SPICE to saved inventory guest definitions
+  hosts: all
+  gather_facts: false
+  strategy: free
+  tasks:
+    - name: Validate the guest and add the console for its next cold start
+      delegate_to: "{{ kvm_host }}"
+      ansible.builtin.command:
+        argv:
+          - "{{ kvm_installer_dir | default(playbook_dir) }}/create.py"
+          - "{{ inventory_hostname }}"
+          - --display
+          - "{{ 'check' if ansible_check_mode else 'apply' }}"
+          - --inventory
+          - "{{ kvm_inventory_file | default(inventory_file) }}"
+          - --uri
+          - "{{ kvm_uri }}"
+          - --network
+          - "{{ kvm_network }}"
+          - --pool
+          - "{{ kvm_disk_pool }}"
+      check_mode: false
+      register: display
+      changed_when: "'Added local SPICE' in display.stdout_lines or 'Would add local SPICE' in display.stdout_lines"
