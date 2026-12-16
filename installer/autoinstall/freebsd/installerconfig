@@ -4,6 +4,7 @@ dhclient vtnet0
 
 #!/bin/sh
 set -e
+echo 'tmpfs /tmp tmpfs rw,nosuid,mode=1777,size=2g 0 0' >> /etc/fstab
 pw usermod root -h -
 sysrc hostname="@HOST@" ifconfig_vtnet0="DHCP" sshd_enable="YES"
 echo 'console="comconsole"' >> /boot/loader.conf

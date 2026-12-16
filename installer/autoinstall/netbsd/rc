@@ -21,6 +21,7 @@ cp /usr/mdec/boot boot
 (cd dev && sh MAKEDEV all)
 echo 'NAME=root / ffs rw 1 1' > etc/fstab
 echo 'NAME=swap none swap sw 0 0' >> etc/fstab
+echo 'tmpfs /tmp tmpfs rw,nosuid,nodev,-m1777,-s2G 0 0' >> etc/fstab
 sed 's/^root::/root:*:/' etc/master.passwd > /tmp/passwd
 cat /tmp/passwd > etc/master.passwd
 chroot /mnt /usr/sbin/pwd_mkdb -p /etc/master.passwd
