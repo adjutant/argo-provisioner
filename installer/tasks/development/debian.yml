@@ -26,15 +26,25 @@
         cache_valid_time: 3600
       tags: packages
 
-    - name: Install uv from Astral
+    - name: Install or update uv from Astral
       retries: 2
       ansible.builtin.command:
         cmd: "timeout -k 10 {{ tool_install_timeout }} bash"
         stdin: |
           set -eo pipefail
-          export UV_INSTALL_DIR="$HOME/.local/bin"
-          curl --connect-timeout 30 --max-time {{ download_timeout }} --proto '=https' --tlsv1.2 -fsSL https://astral.sh/uv/install.sh | sh
-        creates: ~/.local/bin/uv
+          export UV_INSTALL_DIR="$HOME/.local/bin" UV_NO_MODIFY_PATH=1
+          uv_bin="$UV_INSTALL_DIR/uv"
+          before=
+          if [[ -x "$uv_bin" ]]; then
+            before=$("$uv_bin" --version)
+            "$uv_bin" self update
+          else
+            curl --connect-timeout 30 --max-time {{ download_timeout }} --proto '=https' --tlsv1.2 -fsSL https://astral.sh/uv/install.sh | sh
+          fi
+          after=$("$uv_bin" --version)
+          if [[ "$before" != "$after" ]]; then echo updated; fi
+      register: result
+      changed_when: "'updated' in result.stdout_lines"
 
     - name: Install the latest stable Python available to uv
       retries: 2
@@ -43,7 +53,7 @@
         stdin: |
           set -eo pipefail
           {{ build_env }}
-          uv python install --default --upgrade 3
+          "$HOME/.local/bin/uv" python install --default --upgrade 3
       register: result
       changed_when: "'Installed Python' in result.stderr or ' + ' in result.stderr"
 

@@ -218,6 +218,8 @@ Use current package indexes and the installation prerequisites in the guest's
 
 - Linux uses nvm for Node.js LTS and uv for managed Python. BSD uses native
   Node.js, npm and Python with nvm set to `system`.
+- Ubuntu and Debian install Astral's uv in `~/.local/bin` and update it before
+  selecting Python on each run. An existing system copy of uv stays in place.
 - Rustup tracks stable Rust, including an upstream bootstrap on Gentoo and
   NetBSD. OpenBSD and DragonFly use native Rust.
 - Go uses automatic toolchain selection. C and C++ use native compilers.
