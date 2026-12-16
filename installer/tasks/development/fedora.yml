@@ -65,6 +65,7 @@
         stdin: |
           set -eo pipefail
           export NVM_DIR="$HOME/.nvm"
+          mkdir -p "$NVM_DIR"
           export NVM_INSTALL_VERSION="{{ release.json.tag_name }}"
           export PROFILE=/dev/null
           if [[ -s "$NVM_DIR/nvm.sh" ]]; then
