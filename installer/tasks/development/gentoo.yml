@@ -15,25 +15,12 @@
       check_mode: false
       failed_when: login.stdout != admin_user or login.stdout == 'root'
 
-    - name: Configure Make and Ninja parallelism for source builds
+    - name: Prefer Gentoo binaries and set Make and Ninja parallelism for source builds
       become: true
       ansible.builtin.blockinfile:
         path: /etc/portage/make.conf
         marker: "# {mark} Argo build jobs"
         block: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/autoinstall/gentoo/make.conf') }}"
-      tags: packages
-
-    # Satisfy ncdu's compiler dependency before Portage chooses a source build.
-    - name: Install prebuilt Zig before resolving ncdu
-      retries: 2
-      async: "{{ 0 if ansible_check_mode else package_install_timeout }}"
-      poll: 5
-      become: true
-      community.general.portage:
-        name: "{{ ncdu_zig_package }}"
-        state: present
-        getbinpkg: true
-      when: "'sys-fs/ncdu' in os_packages"
       tags: packages
 
     - name: Install guest packages

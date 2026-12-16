@@ -137,6 +137,7 @@
       environment: "{{ package_environment | default({}) }}"
       ansible.builtin.package:
         name: "{{ 'app-admin/sudo' if 'gentoo' in group_names else 'sudo--' if 'openbsd' in group_names else 'sudo' }}"
+        getbinpkg: "{{ true if 'gentoo' in group_names else omit }}"
         state: present
       register: sudo_package
       when: "'freebsd' not in group_names"
