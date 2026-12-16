@@ -32,6 +32,7 @@ os_packages:
   - node26
   - npm-node26
   - python315
+  - py315-sqlite3
   - rustup-init
   - direnv
   - uv

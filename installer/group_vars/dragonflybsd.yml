@@ -32,5 +32,6 @@ os_packages:
   - node26
   - npm-node26
   - python314
+  - py314-sqlite3
   - rust
   - uv
