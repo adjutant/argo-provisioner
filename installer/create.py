@@ -82,6 +82,8 @@ class Media:
         values = dict(HOST=self.name, KEY=self.key, CACHE=self.cache, CACHE_HOST=origin.netloc)
         if "@RETRY@" in text:
             values["RETRY"] = (HERE / "retry.sh").read_text().rstrip()
+        if "@MAKE_CONF@" in text:
+            values["MAKE_CONF"] = (self.recipe / "make.conf").read_text().rstrip()
         if "@CACHE_CERT@" in text:
             # Embed only the public certificate, never any adjoining PEM data.
             values["CACHE_CERT"] = output("openssl", "x509", "-in", self.cache_cert)

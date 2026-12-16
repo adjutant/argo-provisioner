@@ -59,6 +59,14 @@ class CacheTest(unittest.TestCase):
         self.assertNotIn("CacheServer", self.render("archlinux", "install.sh"))
         self.assertNotIn("GENTOO_MIRRORS", self.render("gentoo", "install.sh"))
 
+    def test_gentoo_build_jobs(self):
+        for cache in [self.vm.cache, ""]:
+            self.vm.cache = cache
+            script = self.render("gentoo", "install.sh")
+            block = script.split("# BEGIN Argo build jobs\n")[1].split("# END Argo build jobs")[0]
+            self.assertEqual(block.splitlines(), ['MAKEOPTS="-j6"', 'NINJAOPTS="-j6"'])
+            self.assertLess(script.index(block), script.index("emerge --getbinpkg"))
+
     def test_apt(self):
         debian = self.render("debian", "preseed.cfg")
         self.assertIn("mirror/http/hostname string 192.0.2.1:8080", debian)

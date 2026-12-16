@@ -15,6 +15,14 @@
       check_mode: false
       failed_when: login.stdout != admin_user or login.stdout == 'root'
 
+    - name: Configure Make and Ninja parallelism for source builds
+      become: true
+      ansible.builtin.blockinfile:
+        path: /etc/portage/make.conf
+        marker: "# {mark} Argo build jobs"
+        block: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/autoinstall/gentoo/make.conf') }}"
+      tags: packages
+
     - name: Install guest packages
       retries: 2
       async: "{{ 0 if ansible_check_mode else package_install_timeout }}"

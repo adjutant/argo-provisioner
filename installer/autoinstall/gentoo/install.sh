@@ -49,6 +49,11 @@ for dir in proc sys dev run; do
 done
 cat > tmp/bootstrap.sh <<'CHROOT'
 source /etc/profile
+cat >> /etc/portage/make.conf <<'PORTAGE'
+# BEGIN Argo build jobs
+@MAKE_CONF@
+# END Argo build jobs
+PORTAGE
 @IF_CACHE@
 echo 'GENTOO_MIRRORS="@CACHE@/gentoo https://distfiles.gentoo.org"' >> /etc/portage/make.conf
 # Keep the stage's profile, architecture and signature policy.
