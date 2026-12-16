@@ -31,7 +31,7 @@ FILES = {
     "freebsd": [("/usr/local/etc/pkg/repos/FreeBSD.conf",
                  ('url: "' + HTTP + '/freebsd/$' + '{ABI}/quarterly",\n  mirror_type: "none",\n') * 2,
                  ('url: "pkg+https://pkg.FreeBSD.org/$' + '{ABI}/quarterly",\n  mirror_type: "srv",\n') * 2)],
-    "dragonflybsd": [("/usr/local/etc/pkg/pkg.conf",
+    "dragonflybsd": [("/usr/local/etc/pkg.conf",
                       'PKG_ENV: { SSL_CA_CERT_FILE: "/usr/local/etc/pkg/cache.pem" }', ""),
                      ("/usr/local/etc/pkg/repos/df-latest.conf", f"url: {TLS}/dragonflybsd/abc",
                       "url: https://mirror-master.dragonflybsd.org/dports/abc")],

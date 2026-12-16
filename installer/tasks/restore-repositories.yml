@@ -26,7 +26,7 @@
       freebsd:
         - [/usr/local/etc/pkg/repos, FreeBSD.conf, '{{ old_url }}/freebsd/([^\n]*\n(?:[ \t]+[^\n]*\n)*?[ \t]*)mirror_type: "none"', 'pkg+https://pkg.FreeBSD.org/\1mirror_type: "srv"']
       dragonflybsd:
-        - [/usr/local/etc/pkg, pkg.conf, '^PKG_ENV: \{ SSL_CA_CERT_FILE: "/usr/local/etc/pkg/cache\.pem" \}\n?', '']
+        - [/usr/local/etc, pkg.conf, '^PKG_ENV: \{ SSL_CA_CERT_FILE: "/usr/local/etc/pkg/cache\.pem" \}\n?', '']
         - [/usr/local/etc/pkg/repos, df-latest.conf, '{{ old_url }}/dragonflybsd/', 'https://mirror-master.dragonflybsd.org/dports/']
       netbsd:
         - [/usr/pkg/etc/pkgin, repositories.conf, '{{ old_url }}/netbsd/', 'https://cdn.netbsd.org/pub/pkgsrc/packages/']
