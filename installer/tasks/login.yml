@@ -49,3 +49,18 @@
   ansible.builtin.user:
     name: "{{ admin_user }}"
     shell: "{{ bash_path }}"
+
+- name: Reconnect to pick up the administrator's login shell
+  ansible.builtin.meta: reset_connection
+
+- name: Verify developer tools through the administrator's interactive login shell
+  ansible.builtin.shell: |
+    if [ "$(id -un)" != {{ admin_user | quote }} ] || [ "$SHELL" != {{ bash_path | quote }} ]; then
+      echo "Unexpected SSH account or login shell: $(id -un) $SHELL" >&2
+      exit 1
+    fi
+    exec "$SHELL" -ilc {{ lookup('ansible.builtin.file', playbook_dir ~ '/verify-login.sh') | quote }} bash {{ group_names[0] | quote }}
+  register: login_check
+  changed_when: false
+  failed_when: login_check.rc != 0 or 'Argo login verified' not in login_check.stdout_lines
+  when: not ansible_check_mode

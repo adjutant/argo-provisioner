@@ -10,12 +10,12 @@ import unittest
 INSTALLER = Path(__file__).resolve().parents[1] / "installer"
 
 
-def run_local(work, play):
+def run_local(work, play, inventory="localhost,"):
     (work / "test.yml").write_text(play)
     runner = ["ansible-playbook"] if shutil.which("ansible-playbook") else [
         "uv", "run", "--no-project", "--with", "ansible==15.1.0", "ansible-playbook"]
     return subprocess.run(
-        [*runner, "-i", "localhost,", "test.yml"], cwd=work,
+        [*runner, "-i", inventory, "test.yml"], cwd=work,
         env=dict(os.environ, UV_OFFLINE="1", ANSIBLE_NOCOWS="1"),
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=40)
 
@@ -106,3 +106,58 @@ esac
                 self.assertEqual(probe.stdout.splitlines(), [
                     profile, "original", "nvm",
                     f"/jdk {work}/.nvm {work}/.local/bin:/jdk/bin:/usr/bin:/bin"])
+
+    def test_login_check_rejects_broken_profiles_and_tools(self):
+        with tempfile.TemporaryDirectory() as folder:
+            work = Path(folder)
+            tools = work / ".local/bin"
+            tools.mkdir(parents=True)
+            for tool in ("cc", "c++", "make", "gmake", "cmake", "ninja", "pkg-config",
+                         "rustc", "cargo", "uv", "uvx", "go", "node", "npm"):
+                (tools / tool).symlink_to("/bin/true")
+            for tool, script in {
+                "java": """echo 'openjdk version "21.0.12"' >&2""",
+                "javac": 'echo javac 21.0.12',
+                "mvn": 'echo "Java version: $JDK.0.12, vendor: N/A"',
+                "python": 'case "$2" in *"import sqlite3"*) exit "$SQLITE_RC";; *) exit 1;; esac',
+            }.items():
+                (tools / tool).write_text("#!/bin/sh\n" + script + "\n")
+                (tools / tool).chmod(0o755)
+            (tools / "python3").symlink_to("python")
+
+            # Isolate Bash from the controller's system and user profiles.
+            shell = work / "bash"
+            shell.write_text("""#!/bin/sh
+test "$1" = -ilc || exit 1
+exec /bin/bash --noprofile --norc -ilc '. ~/.bash_profile
+'"$2" "$3" "$4"
+""")
+            shell.chmod(0o755)
+            shutil.copy(INSTALLER / "verify-login.sh", work)
+            source = (INSTALLER / "tasks/login.yml").read_text()
+            (work / "check.yml").write_text(source[source.index("- name: Reconnect"):])
+            (work / "hosts").write_text("[netbsd]\nlocalhost\n")
+            play = """- hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    admin_user: "{{ lookup('pipe', 'id -un') }}"
+    bash_path: "{{ playbook_dir }}/bash"
+  environment:
+    HOME: "{{ playbook_dir }}"
+    SHELL: "{{ bash_path }}"
+  tasks:
+    - import_tasks: check.yml
+"""
+            profile = """export PATH="$HOME/.local/bin:$PATH" JAVA_HOME="$HOME/.local"
+nvm() { echo 1; }
+export JDK=21 SQLITE_RC=0
+"""
+            for variant, expected in [
+                (profile, 0), ("exit 0", 2), (profile + "unset -f nvm", 2),
+                (profile + "export JDK=17", 2), (profile + "export SQLITE_RC=1", 2),
+            ]:
+                with self.subTest(profile=variant):
+                    (work / ".bash_profile").write_text(variant)
+                    result = run_local(work, play, "hosts")
+                    self.assertEqual(result.returncode, expected, result.stdout)

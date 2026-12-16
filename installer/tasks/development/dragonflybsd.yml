@@ -129,31 +129,6 @@
 
     - ansible.builtin.import_tasks: ../login.yml
 
-    - name: Verify native compilers, build tools and language runtimes
-      ansible.builtin.command:
-        cmd: bash
-        stdin: |
-          set -eo pipefail
-          {{ build_env }}
-          {{ node_env }}
-          cc --version
-          c++ --version
-          gmake --version
-          cmake --version
-          ninja --version
-          pkg-config --version
-          java -version
-          javac -version
-          mvn --version
-          rustc --version
-          cargo --version
-          uv --version
-          python3 --version
-          go version
-          node --version
-          npm --version
-      changed_when: false
-
     - name: Check for existing dependencies before the first npm attempt
       ansible.builtin.stat:
         path: "{{ typescript_project }}/node_modules"

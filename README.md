@@ -228,7 +228,10 @@ Use current package indexes and the installation prerequisites in the guest's
 After installing packages, each playbook sets the administrator's login shell
 to Bash. Root keeps its original shell. The playbooks preserve existing startup
 files and load the development environment from `~/.bashrc` on interactive
-login. Reconnect over SSH after provisioning to pick up the changes.
+login. Ansible reconnects as the administrator and checks the tools in a fresh
+interactive login shell, including SQLite imports in both Python commands.
+NetBSD also checks that Java, javac and Maven use JDK 21. Reconnect existing
+SSH sessions after provisioning to pick up the changes.
 
 For a trusted TypeScript checkout on the guest, pass
 `-e typescript_project=/path/to/project`. This runs `npm ci --include=dev`
