@@ -149,7 +149,7 @@ and point `kvm_installer_dir` and `kvm_inventory_file` at the matching checkout
 and inventory there. Place the same public key in that checkout.
 
 The x86-64 KVM host needs Python 3.11+, libvirt, `virsh`, `virt-xml-validate`,
-QEMU, `blkid`, `bsdtar`, GNU `cpio`, `xorriso` and `ssh-keygen`. The active and
+QEMU with SPICE support, `blkid`, `bsdtar`, GNU `cpio`, `xorriso` and `ssh-keygen`. The active and
 persistent network must have one matching reservation per guest name and IP.
 The launcher updates both copies with the generated MAC before first boot.
 
@@ -161,6 +161,10 @@ The launcher updates both copies with the generated MAC before first boot.
 
 Defaults are 4 vCPUs, 8 GiB RAM and one 74 GiB disk per new VM. Override with
 `vm_cpus`, `vm_memory_mib` and `vm_disk_gib`. Pool ownership stays unchanged.
+
+New guests expose the VGA text console in local virt-manager during installation
+and after disk boot. SPICE uses libvirt's local connection with no listening
+port. The serial console remains available and guests stay desktop-free.
 
 Every new VM gets one 8 GiB swap partition on that disk. Root takes the
 remaining space after boot partitions and alignment. Existing guests keep

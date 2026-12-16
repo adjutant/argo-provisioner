@@ -32,6 +32,7 @@ kvm_network = "lab"
                      "--key", str(self.key), "--inventory", str(inventory),
                      "--directory", str(self.root)]
         self.domain = None
+        self.graphics = "spice"
         self.record = '<host name="fixture-01" ip="192.0.2.10" mac="52:54:00:00:00:01"/>'
         self.calls = []
 
@@ -39,6 +40,9 @@ kvm_network = "lab"
         if args[0] == "ssh-keygen":
             return ""
         return {
+            "domcapabilities": ("<domainCapabilities><devices><graphics supported='yes'>"
+                                f"<enum name='type'><value>{self.graphics}</value></enum>"
+                                "</graphics></devices></domainCapabilities>"),
             "pool-list": "guests\nmedia",
             "pool-dumpxml": f"<pool type='dir'><target><path>{self.pool}</path></target></pool>",
             "net-dumpxml": f"<network><ip><dhcp>{self.record}</dhcp></ip></network>",
@@ -54,6 +58,11 @@ kvm_network = "lab"
         self.calls.append(args[3:])
         if args[3] == "define":
             xml = ET.parse(args[4])
+            graphics, = xml.findall("devices/graphics")
+            self.assertEqual(graphics.attrib, {"type": "spice"})
+            self.assertEqual(graphics.find("listen").attrib, {"type": "none"})
+            self.assertEqual(xml.find("devices/video/model").get("type"), "vga")
+            self.assertEqual(xml.find("devices/console/target").get("type"), "serial")
             nic = xml.find("devices/interface")
             if nic.find("mac") is None:
                 ET.SubElement(nic, "mac", address="52:54:00:00:00:02")
@@ -90,6 +99,13 @@ kvm_network = "lab"
         with self.assertRaises(ValueError):
             self.launch()
         self.assertFalse(self.calls)
+
+    def test_missing_spice_stops_before_allocating_disk(self):
+        self.graphics = "vnc"
+        with self.assertRaisesRegex(ValueError, "SPICE"):
+            self.launch()
+        self.assertFalse(self.calls)
+        self.assertFalse((self.root / self.name).exists())
 
     def test_existing_volume_stops_before_install(self):
         (self.pool / "fixture-01.qcow2").touch()

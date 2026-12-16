@@ -130,6 +130,20 @@ class Media:
         self.cds = [image]
 
 
+def require_spice(virsh, machine="pc"):
+    caps = ET.fromstring(output(*virsh, "domcapabilities", "--virttype", "kvm",
+                                "--arch", "x86_64", "--machine", machine))
+    types = caps.findall("devices/graphics[@supported='yes']/enum[@name='type']/value")
+    if not any(item.text == "spice" for item in types):
+        raise ValueError(f"KVM does not advertise SPICE support for {machine}")
+
+
+def add_spice(devices):
+    # Local virt-manager opens the display through libvirt, without a listening port.
+    graphics = ET.SubElement(devices, "graphics", type="spice")
+    ET.SubElement(graphics, "listen", type="none")
+
+
 def domain(vm, args):
     root = ET.Element("domain", type="kvm")
     add = ET.SubElement
@@ -163,6 +177,7 @@ def domain(vm, args):
     add(nic, "model", type=vm.nic)
     # Keep a local text console for live media (Arch starts its script on tty1).
     add(add(devices, "video"), "model", type="vga")
+    add_spice(devices)
     add(add(devices, "console", type="pty"), "target", type="serial", port="0")
     return root
 
@@ -263,6 +278,7 @@ def main():
             return reuse(virsh, vm, args, old.attrib["mac"])
         if os.path.lexists(disk_dir / vm.volume):
             parser.error(f"Refusing to overwrite {disk_dir / vm.volume}")
+        require_spice(virsh)
         if not args.iso_dir:
             args.iso_dir = pool_directory(virsh, args.iso_pool)
         if disk_dir in (args.iso_dir.resolve(), vm.work.parent):
