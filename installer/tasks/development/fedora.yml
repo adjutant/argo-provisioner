@@ -3,7 +3,7 @@
   vars:
     build_env: |
       export JAVA_HOME="/usr/lib/jvm/java-25-openjdk"
-      export PATH="$HOME/.local/bin:$JAVA_HOME/bin:$PATH"
+      export PATH="$HOME/.cargo/bin:$HOME/.local/bin:$JAVA_HOME/bin:$PATH"
     node_env: |
       export NVM_DIR="$HOME/.nvm"
       . "$NVM_DIR/nvm.sh"
@@ -31,6 +31,11 @@
           uv python install --default --upgrade 3
       register: result
       changed_when: "'Installed Python' in result.stderr or ' + ' in result.stderr"
+
+    - name: Initialize rustup from the Fedora package for the administrator
+      ansible.builtin.command:
+        argv: [rustup-init, -y, --no-modify-path, --default-toolchain, none]
+        creates: ~/.cargo/bin/rustup
 
     - name: Install or update stable Rust and select it by default
       ansible.builtin.command:
