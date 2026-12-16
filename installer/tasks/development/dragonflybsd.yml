@@ -1,6 +1,7 @@
 ---
 - name: Provision the dragonflybsd development environment
   vars:
+    dragonfly_check: curl --version && git --version && node --version && cargo --version
     build_env: |
       export JAVA_HOME="/usr/local/openjdk25"
       export PATH="$HOME/.local/bin:$JAVA_HOME/bin:/usr/local/go127/bin:/usr/local/bin:$PATH"
@@ -20,6 +21,29 @@
       community.general.pkgng:
         name: "{{ os_packages }}"
         state: present
+      tags: packages
+
+    # The 6.4 installer image ships older OpenSSL consumers, libuv and PCRE2.
+    - name: Check that DragonFly tools can load their shared libraries
+      ansible.builtin.shell: "{{ dragonfly_check }}"
+      register: dragonfly_tools
+      changed_when: false
+      failed_when: false
+      tags: packages
+
+    - name: Repair stale DragonFly packages from the same repository snapshot
+      become: true
+      ansible.builtin.command: >-
+        /usr/local/sbin/pkg upgrade -yU
+        bind-tools curl isc-dhcp44-server libevent libssh2 libuv pcre2
+      register: dragonfly_repair
+      when: not ansible_check_mode and dragonfly_tools.rc != 0
+      tags: packages
+
+    - name: Verify the repaired DragonFly tools
+      ansible.builtin.shell: "{{ dragonfly_check }}"
+      changed_when: false
+      when: dragonfly_repair is changed
       tags: packages
 
     - name: Create the user executable directory
