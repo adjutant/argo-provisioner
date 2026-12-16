@@ -1,4 +1,7 @@
 ---
+# First boot installs Python. Allow three 30-minute attempts plus boot and retry time.
+guest_ready_timeout: 6000
+
 # Limit individual pkg_add downloads, including the initial sudo install.
 package_environment:
   FETCH_CMD: "/usr/bin/timeout -k 10 {{ download_timeout }} /usr/bin/ftp"

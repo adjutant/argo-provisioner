@@ -56,7 +56,7 @@
 
     - name: Wait for the installed OS to accept the key and run Python
       ansible.builtin.wait_for_connection:
-        timeout: 1200
+        timeout: "{{ guest_ready_timeout | int }}"
         sleep: 10
       vars:
         ansible_user: root

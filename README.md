@@ -36,6 +36,10 @@ as soon as its own previous step succeeds. A slow build or a failed task on
 one guest leaves the others free to continue. Failures still make the run
 exit with a nonzero status.
 
+After first boot, Ansible waits up to 20 minutes for SSH and Python. OpenBSD
+gets 100 minutes to cover three 30-minute Python installation attempts and
+boot time. Override the limit in seconds with `-e guest_ready_timeout=3600`.
+
 Argo retries failed download and package installation tasks twice. The third
 failure stops provisioning for that guest. Ansible defaults in
 `installer/group_vars/all.yml` limit each package batch to 3,600 seconds
