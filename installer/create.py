@@ -196,7 +196,7 @@ def main():
     parser.add_argument("--uri", choices=["qemu:///system", "qemu:///session"])
     parser.add_argument("--cpus", type=int, default=4)
     parser.add_argument("--memory", type=int, default=8192, help="MiB")
-    parser.add_argument("--size", type=int, default=64, help="GiB")
+    parser.add_argument("--size", type=int, default=72, help="Total disk size in GiB")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--create", action="store_true", help="install a new VM only")
     mode.add_argument("--ensure", action="store_true", help="install or start a matching VM")

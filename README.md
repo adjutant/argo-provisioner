@@ -88,7 +88,7 @@ The launcher updates both copies with the generated MAC before first boot.
 | `vmpool01` pool | One sparse `<hostname>.qcow2` per guest for boot, root and other partitions |
 | `/mnt/virt/vmi/<hostname>/` | Temporary files removed after Ansible verifies a fresh installation |
 
-Defaults are 4 vCPUs, 8 GiB RAM and 64 GiB per new VM. Override with
+Defaults are 4 vCPUs, 8 GiB RAM and one 72 GiB disk per new VM. Override with
 `vm_cpus`, `vm_memory_mib` and `vm_disk_gib`. Pool ownership stays unchanged.
 
 The [per-OS installers](installer/autoinstall/) use Arch and Gentoo minimal
