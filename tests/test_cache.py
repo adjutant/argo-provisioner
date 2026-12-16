@@ -93,6 +93,15 @@ class CacheTest(unittest.TestCase):
         self.assertNotIn("installurl", self.render("openbsd", "install.sh"))
         self.assertNotIn("FreeBSD.conf", self.render("freebsd", "installerconfig"))
 
+    def test_openbsd_python_install_has_no_console_input(self):
+        script = self.render("openbsd", "install.sh")
+        first_boot = script.split("<<'FIRSTBOOT'\n", 1)[1].split("\nFIRSTBOOT", 1)[0]
+        pkg_add = self.vm.work / "pkg_add"
+        pkg_add.write_text('#!/bin/sh\ntest "$*" = "-I python%3" && test /dev/stdin -ef /dev/null\n')
+        pkg_add.chmod(0o755)
+        subprocess.run(["sh", "-ec", 'PATH="$1:$PATH"\n' + first_boot, "sh", self.vm.work],
+                       input="console input\n", text=True, timeout=3, check=True)
+
     def test_rpm_media(self):
         self.vm.linux = Mock()
         self.vm.seed = Mock()

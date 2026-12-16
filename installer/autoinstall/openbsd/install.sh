@@ -12,6 +12,7 @@ echo '@CACHE@/openbsd' > /mnt/etc/installurl
 cat >> /mnt/etc/rc.firsttime <<'FIRSTBOOT'
 @RETRY@
 export FETCH_CMD="/usr/bin/timeout -k 10 600 /usr/bin/ftp"
-retry_install 1800 pkg_add -I python%3 || exit $?
+# Keep pkg_add from changing the boot console's terminal settings under timeout.
+retry_install 1800 pkg_add -I python%3 </dev/null || exit $?
 FIRSTBOOT
 reboot
