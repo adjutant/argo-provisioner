@@ -67,3 +67,13 @@ class CacheTest(unittest.TestCase):
         self.vm.cache = ""
         self.assertIn("deb.debian.org", self.render("debian", "preseed.cfg"))
         self.assertNotIn("mirror-selection", self.render("ubuntu", "user-data"))
+
+    def test_signed_bsd(self):
+        freebsd = self.render("freebsd", "installerconfig")
+        self.assertLess(freebsd.index(self.vm.cache + "/freebsd/"), freebsd.index("pkg install"))
+        self.assertIn('mirror_type: "none"', freebsd)
+        openbsd = self.render("openbsd", "install.sh")
+        self.assertLess(openbsd.index(self.vm.cache + "/openbsd"), openbsd.index("pkg_add"))
+        self.vm.cache = ""
+        self.assertNotIn("installurl", self.render("openbsd", "install.sh"))
+        self.assertNotIn("FreeBSD.conf", self.render("freebsd", "installerconfig"))
