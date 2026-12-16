@@ -4,11 +4,13 @@ exec >/dev/ttyS0 2>&1
 [[ -n $(ip route show default) ]] || dhcpcd -4 -w
 disk=/dev/vda
 test -b "$disk" && test ! -e "${disk}1" || exit 1
-echo ',,L,*' | sfdisk "$disk"
+printf ',8GiB,S\n,,L,*\n' | sfdisk "$disk"
 udevadm settle
-mkfs.ext4 "${disk}1"
+mkswap "${disk}1"
+swapon "${disk}1"
+mkfs.ext4 "${disk}2"
 mkdir -p /mnt/gentoo
-mount "${disk}1" /mnt/gentoo
+mount "${disk}2" /mnt/gentoo
 cd /mnt/gentoo
 base=https://distfiles.gentoo.org/releases/amd64/autobuilds
 curl -fsSL "$base/latest-stage3-amd64-openrc.txt" -o latest
@@ -21,7 +23,10 @@ gpg --batch --verify stage.asc stage.tar.xz
 tar xpf stage.tar.xz --xattrs-include='*.*' --numeric-owner
 rm latest stage.tar.xz stage.asc
 cp -L /etc/resolv.conf etc/resolv.conf
-echo '/dev/vda1 / ext4 defaults 0 1' > etc/fstab
+cat > etc/fstab <<FSTAB
+${disk}2 / ext4 defaults 0 1
+${disk}1 none swap sw 0 0
+FSTAB
 echo '@HOST@' > etc/hostname
 echo 'hostname="@HOST@"' > etc/conf.d/hostname
 install -dm700 root/.ssh
@@ -40,6 +45,7 @@ emerge --getbinpkg --noreplace sys-kernel/gentoo-kernel-bin sys-kernel/dracut \
     sys-boot/grub net-misc/dhcpcd net-misc/openssh dev-lang/python
 dracut --regenerate-all --force
 rc-update add dhcpcd default
+rc-update add swap boot
 rc-update add sshd default
 echo 'PermitRootLogin prohibit-password' >> /etc/ssh/sshd_config
 echo 'GRUB_CMDLINE_LINUX="console=tty0 console=ttyS0,115200n8"' >> /etc/default/grub

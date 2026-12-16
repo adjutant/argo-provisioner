@@ -5,12 +5,15 @@ systemctl is-system-running --wait || systemctl is-active pacman-init.service
 systemctl start network-online.target
 disk=/dev/vda
 test -b "$disk" && test ! -e "${disk}1" || exit 1
-echo ',,L,*' | sfdisk "$disk"
+printf ',8GiB,S\n,,L,*\n' | sfdisk "$disk"
 udevadm settle
-mkfs.ext4 "${disk}1"
-mount "${disk}1" /mnt
+mkswap "${disk}1"
+swapon "${disk}1"
+mkfs.ext4 "${disk}2"
+mount "${disk}2" /mnt
 pacstrap -K /mnt base linux grub openssh python
 genfstab -U /mnt > /mnt/etc/fstab
+grep -Eq '^[^#]+[[:space:]]swap[[:space:]]' /mnt/etc/fstab
 echo '@HOST@' > /mnt/etc/hostname
 echo 'en_US.UTF-8 UTF-8' > /mnt/etc/locale.gen
 echo 'LANG=en_US.UTF-8' > /mnt/etc/locale.conf
