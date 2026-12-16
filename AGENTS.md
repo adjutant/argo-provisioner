@@ -14,6 +14,8 @@ layouts.
   This applies equally to direct commands, scripts and Ansible runs.
 - Validate changes offline with syntax checks, fixtures and mocks. Do not
   connect to a hypervisor or guest, even for a read-only check.
+- For FreeBSD, call native `pkg` directly from Ansible and installer scripts.
+  Avoid `community.general.pkgng` and automatic package module selection there.
 
 ## Portability
 

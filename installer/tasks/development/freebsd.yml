@@ -15,11 +15,22 @@
       check_mode: false
       failed_when: login.stdout != admin_user or login.stdout == 'root'
 
-    - name: Install guest packages
+    # Avoid pkgng's stdin writes to short-lived pkg info processes.
+    - name: List installed FreeBSD packages
+      ansible.builtin.command:
+        argv: [/usr/local/sbin/pkg, query, "%n"]
+      register: installed_packages
+      changed_when: false
+      check_mode: false
+      tags: packages
+
+    - name: Install missing FreeBSD packages in one transaction
       become: true
-      community.general.pkgng:
-        name: "{{ os_packages }}"
-        state: present
+      vars:
+        missing_packages: "{{ os_packages | reject('in', installed_packages.stdout_lines) | list }}"
+      ansible.builtin.command:
+        argv: "{{ ['/usr/local/sbin/pkg', 'install', '-y'] + missing_packages }}"
+      when: missing_packages | length > 0
       tags: packages
 
     - name: Create the user executable directory

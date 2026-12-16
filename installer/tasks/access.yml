@@ -116,11 +116,20 @@
       when: dragonfly_tls is not skipped and dragonfly_tls.rc != 0
       tags: sudo
 
+    - name: Install sudo with FreeBSD pkg
+      ansible.builtin.command:
+        argv: [/usr/local/sbin/pkg, install, -y, sudo]
+        creates: /usr/local/bin/sudo
+      register: freebsd_sudo
+      when: "'freebsd' in group_names"
+      tags: sudo
+
     - name: Install sudo
       ansible.builtin.package:
         name: "{{ 'app-admin/sudo' if 'gentoo' in group_names else 'sudo--' if 'openbsd' in group_names else 'sudo' }}"
         state: present
       register: sudo_package
+      when: "'freebsd' not in group_names"
       tags: sudo
 
     - name: Locate and check the active sudoers file
@@ -132,7 +141,7 @@
       check_mode: false
       when:
         - "'opensuse' not in group_names"
-        - not (ansible_check_mode and sudo_package.changed)
+        - not (ansible_check_mode and (sudo_package.changed or freebsd_sudo.changed))
       tags: sudo
 
     - name: Allow passwordless sudo for the administrator
