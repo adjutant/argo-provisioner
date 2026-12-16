@@ -36,6 +36,18 @@ as soon as its own previous step succeeds. A slow build or a failed task on
 one guest leaves the others free to continue. Failures still make the run
 exit with a nonzero status.
 
+Argo retries failed download and package installation tasks twice. The third
+failure stops provisioning for that guest. Ansible defaults in
+`installer/group_vars/all.yml` limit each package batch to 3,600 seconds
+(43,200 on Gentoo), developer tool installs to 1,800 seconds and individual
+OpenBSD package downloads to 600 seconds. These are per-attempt limits.
+For example, use `./argo configure --limit openbsd -e download_timeout=900`
+to allow 15 minutes per OpenBSD download.
+
+Installation media have separate limits for bootstrap downloads and package
+commands. Vendor installers and package managers can also retry internally.
+Argo never retries disk partitioning or VM creation automatically.
+
 All `./argo` commands default to one Ansible worker per inventory guest.
 Direct `ansible-playbook` invocations use Ansible's own worker settings.
 Override with `--forks` or `ANSIBLE_FORKS`. Use `--limit debian-core-01` to target
