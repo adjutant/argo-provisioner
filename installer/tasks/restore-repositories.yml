@@ -58,17 +58,25 @@
         label: "{{ item.1.path }}"
       register: restored
 
-    - name: Fail if a managed repository still directs requests to the old cache
+    # libzypp reads service backups too. A stale service can regenerate the
+    # old cache URLs after the .repo files were successfully replaced.
+    - name: Find Argo backups inside Zypper's active configuration directories
       ansible.builtin.find:
         paths: "{{ item[0] }}"
-        patterns: "{{ item[1] }}"
-        contains: '^(?!\s*#).*{{ old_url }}/'
-      loop: "{{ routes.get(distro, []) }}"
+        patterns: "{{ item[1] }}.*~"
+        contains: '.*(dir:/etc/zypp/argo|{{ old_url }}/opensuse/)'
+      loop: "{{ routes.opensuse }}"
+      register: zypp_backups
+      when: distro == 'opensuse'
+
+    - name: Keep the timestamped backups one level above the service and repo directories
+      ansible.builtin.command:
+        argv: [mv, -n, "{{ item.1.path }}", "{{ item.1.path | dirname | dirname }}/"]
+      loop: "{{ zypp_backups.results | default([]) | subelements('files', skip_missing=True) }}"
       loop_control:
-        label: "{{ item[0] }}/{{ item[1] }}"
-      when: not ansible_check_mode
-      register: remaining
-      failed_when: remaining.matched > 0
+        label: "{{ item.1.path }}"
+      register: moved_backups
+      when: distro == 'opensuse'
 
     - name: Rebuild NetBSD certificate links after removing the private trust path
       ansible.builtin.command: /usr/sbin/certctl rehash
@@ -87,8 +95,20 @@
       ansible.builtin.command: "{{ refresh[distro] }}"
       when:
         - distro in refresh
-        - restored.changed or refresh_repositories | default(false) | bool
+        - restored.changed or moved_backups.changed or refresh_repositories | default(false) | bool
         - not ansible_check_mode
       async: "{{ package_install_timeout }}"
       poll: 5
       retries: 2
+
+    - name: Fail if a managed repository still directs requests to the old cache
+      ansible.builtin.find:
+        paths: "{{ item[0] }}"
+        patterns: "{{ item[1] }}"
+        contains: '^(?!\s*#).*{{ old_url }}/'
+      loop: "{{ routes.get(distro, []) }}"
+      loop_control:
+        label: "{{ item[0] }}/{{ item[1] }}"
+      when: not ansible_check_mode
+      register: remaining
+      failed_when: remaining.matched > 0

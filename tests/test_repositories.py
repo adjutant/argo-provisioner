@@ -83,6 +83,9 @@ class RepositoryTest(unittest.TestCase):
                             self.assertNotIn("cache.pem", contents)
                             self.assertNotIn("path /etc/openssl/argo", contents)
             self.assertEqual(result.stdout.count("changed=0"), len(FILES))
+            zypp = installer / "test-opensuse/etc/zypp"
+            self.assertFalse(list(zypp.glob("*.d/*~")))
+            self.assertEqual(len(list(zypp.glob("*~"))), 2)
 
             # An unexpected override must not be reported as successfully restored.
             override = installer / "test-fedora/etc/dnf/repos.override.d/90-argo.repo"
