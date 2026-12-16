@@ -63,6 +63,15 @@
         ansible_ssh_extra_args: -o StrictHostKeyChecking=accept-new
       when: not ansible_check_mode
 
+    - name: Check active swap and temporary storage before provisioning a new guest
+      ansible.builtin.script: "{{ playbook_dir }}/verify-storage.sh"
+      vars:
+        ansible_user: root
+      changed_when: false
+      when:
+        - not ansible_check_mode
+        - "('Created ' ~ inventory_hostname) in launch.stdout_lines"
+
     - name: Remove only the staging directory created by this installation
       delegate_to: "{{ kvm_host }}"
       ansible.builtin.file:
