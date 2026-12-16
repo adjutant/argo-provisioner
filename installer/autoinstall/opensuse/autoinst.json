@@ -3,6 +3,15 @@
   "hostname": {"static": "@HOST@"},
   "access": {"ssh": "enabled"},
   "root": {"sshPublicKey": "@KEY@"},
+  "storage": {
+    "drives": [{
+      "search": "/dev/vda",
+      "partitions": [
+        {"filesystem": {"path": "swap", "type": "swap"}, "size": "8 GiB"},
+        {"filesystem": {"path": "/"}, "size": {"min": "10 GiB"}}
+      ]
+    }]
+  },
   "software": {
     "patterns": ["enhanced_base"],
     "packages": ["openssh-server", "python3"]
