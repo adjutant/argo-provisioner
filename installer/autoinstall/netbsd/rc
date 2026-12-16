@@ -37,16 +37,7 @@ chmod 700 root/.ssh
 echo '@KEY@' > root/.ssh/authorized_keys
 echo 'PermitRootLogin prohibit-password' >> etc/ssh/sshd_config
 cp /etc/resolv.conf etc/resolv.conf
-@IF_CACHE@
-mkdir -p etc/openssl/argo
-cat > etc/openssl/argo/cache.pem <<'CERT'
-@CACHE_CERT@
-CERT
-echo 'path /etc/openssl/argo' >> etc/openssl/certs.conf
-export PKG_PATH=@CACHE@/netbsd/NetBSD/amd64/11.1/All
-@ELSE@
 export PKG_PATH=https://cdn.netbsd.org/pub/pkgsrc/packages/NetBSD/amd64/11.1/All
-@END_CACHE@
 chroot /mnt /usr/sbin/certctl rehash
 @RETRY@
 retry_install 1800 chroot /mnt /usr/sbin/pkg_add pkgin python314

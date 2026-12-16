@@ -79,25 +79,15 @@ Omit `--tags sudo` to continue through package and developer tool installation.
 
 ## Package cache
 
-Fresh installs use the cache configured in `installer/inventory.toml` and
-retain their package manager settings for later Ansible runs. Existing VMs
-keep their current repositories. Set both URLs to empty strings to build
-new guests with upstream defaults.
+All ten installers keep upstream package repositories. Only Arch and
+Gentoo use the optional HTTP cache in `installer/inventory.toml`.
 
-- `package_cache_url` serves the six Linux distributions, FreeBSD and OpenBSD
-  on the trusted LAN. Arch keeps its normal mirrors for databases and fallback.
-  Gentoo uses the cache for stage archives, mirrored distfiles and binary packages.
-  Leap installs from DVD and uses the cache after installation.
-- `package_cache_tls_url` serves DragonFly BSD and NetBSD. Their installers
-  require OpenSSL and the public server certificate on the media builder.
-  To populate a new checkout from the trusted router, run
-  `ssh root@taenarus 'cat /etc/nginx/package-cache.crt' > installer/inventory/package-cache.crt`.
-  Git ignores this file. Renewing the certificate requires updating these
-  guests' trust files and the copy used for future installs.
+- Arch uses pacman's `CacheServer` alongside the normal mirror list.
+- Gentoo can fetch the stage archive and source files through the cache
+  with direct upstream fallback. Portage uses the upstream binary repository.
 
-The router must be reachable during installation. Only some package managers
-support automatic fallback. Upstream-only sources and language tool downloads
-such as rustup and nvm still use the internet directly.
+Set `package_cache_url` to an empty string to skip caching on fresh installs.
+No installer requires a router certificate.
 
 Gentoo prefers official binary packages by default, including for `sudo` and
 `ncdu`. The `ncdu` binary needs no Zig compiler. Portage falls back to source
@@ -108,7 +98,7 @@ builds, set in `installer/autoinstall/gentoo/make.conf`.
 
 The OpenWrt `pacman-cache` service loads [the shared Nginx configuration](cache/taenarus.conf)
 from `/etc/nginx/pacman-cache.conf`. Keep the USB mount guard in its init script.
-All ten systems share one 45 GiB cache. Nginx evicts least recently used files
+The shared cache has a 45 GiB target. Nginx evicts least recently used files
 under pressure, targets 5 GiB free and removes objects unused for 60 days.
 Repository indexes bypass storage. Test a versioned package URL twice and
 look for `X-Cache-Status: HIT` on the second response.

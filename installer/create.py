@@ -24,14 +24,11 @@ def output(*args):
     return run(*args, stdout=subprocess.PIPE, text=True).stdout.strip()
 
 
-def cache_url(settings, tls=False):
-    key = "package_cache_tls_url" if tls else "package_cache_url"
-    scheme = "https" if tls else "http"
-    url = settings.get(key, "").rstrip("/")
+def cache_url(settings):
+    url = settings.get("package_cache_url", "").rstrip("/")
     if url:
-        # This value goes into shell, kickstart, JSON and apt configuration.
-        if not re.fullmatch(scheme + r"://[A-Za-z0-9][A-Za-z0-9.-]*(?::[0-9]+)?", url):
-            raise ValueError(f"Expected a {scheme} origin without a path for {key}")
+        if not re.fullmatch(r"http://[A-Za-z0-9][A-Za-z0-9.-]*(?::[0-9]+)?", url):
+            raise ValueError("Expected an HTTP origin without a path for package_cache_url")
         if urlsplit(url).port == 0:
             raise ValueError("Invalid package cache port")
     return url
@@ -46,8 +43,9 @@ class Media:
         if len(groups) != 1 or not re.fullmatch("[a-z]+", groups[0]):
             raise ValueError("Expected exactly one OS group for this host")
         self.group = groups[0]
-        self.cache = cache_url(inventory["all"]["vars"], self.group in ("netbsd", "dragonflybsd"))
-        self.cache_cert = args.inventory.parent / "inventory/package-cache.crt"
+        self.cache = ""
+        if self.group in ("archlinux", "gentoo"):
+            self.cache = cache_url(inventory["all"]["vars"])
         self.ip = str(ipaddress.IPv4Address(inventory[self.group]["hosts"][self.name]["ansible_host"]))
         self.work = args.directory.resolve() / self.name
         self.volume = f"{self.name}.qcow2"
@@ -79,17 +77,11 @@ class Media:
             return cached if self.cache else direct
 
         text = re.sub(r"(?ms)^@IF_CACHE@\n(.*?)^@END_CACHE@\n", select, text)
-        origin = urlsplit(self.cache)
-        values = dict(HOST=self.name, KEY=self.key, CACHE=self.cache, CACHE_HOST=origin.netloc)
+        values = dict(HOST=self.name, KEY=self.key, CACHE=self.cache)
         if "@RETRY@" in text:
             values["RETRY"] = (HERE / "retry.sh").read_text().rstrip()
         if "@MAKE_CONF@" in text:
             values["MAKE_CONF"] = (self.recipe / "make.conf").read_text().rstrip()
-        if "@CACHE_CERT@" in text:
-            # Embed only the public certificate, never any adjoining PEM data.
-            values["CACHE_CERT"] = output("openssl", "x509", "-in", self.cache_cert)
-            output("openssl", "verify", "-trusted", self.cache_cert, "-purpose", "sslserver",
-                   "-verify_hostname", origin.hostname, self.cache_cert)
         for key, value in values.items():
             text = text.replace(f"@{key}@", value)
         if re.search(r"@[A-Z_]+@", text):

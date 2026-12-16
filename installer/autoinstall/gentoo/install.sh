@@ -56,13 +56,6 @@ cat >> /etc/portage/make.conf <<'PORTAGE'
 PORTAGE
 @IF_CACHE@
 echo 'GENTOO_MIRRORS="@CACHE@/gentoo https://distfiles.gentoo.org"' >> /etc/portage/make.conf
-# Keep the stage's profile, architecture and signature policy.
-mkdir -p /etc/portage/binrepos.conf
-for conf in /usr/share/portage/config/binrepos.conf/*.conf /etc/portage/binrepos.conf/*.conf; do
-    [[ -f $conf ]] || continue
-    sed 's|https://distfiles.gentoo.org/releases/|@CACHE@/gentoo/releases/|g' "$conf" > /tmp/binrepo
-    cp /tmp/binrepo "/etc/portage/binrepos.conf/${conf##*/}"
-done
 @END_CACHE@
 @RETRY@
 retry_install 600 emerge-webrsync

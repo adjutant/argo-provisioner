@@ -56,15 +56,6 @@ cp /etc/resolv.conf /tmp/target/etc/
 mount -t devfs devfs /tmp/target/dev
 sed -i '' 's/^root::/root:*:/' /tmp/target/etc/master.passwd
 chroot /tmp/target /usr/sbin/pwd_mkdb -p /etc/master.passwd
-@IF_CACHE@
-# The stock Avalon repository relies on HTTPS for authentication.
-cat > /tmp/target/usr/local/etc/pkg/cache.pem <<'CERT'
-@CACHE_CERT@
-CERT
-echo 'PKG_ENV: { SSL_CA_CERT_FILE: "/usr/local/etc/pkg/cache.pem" }' >> /tmp/target/usr/local/etc/pkg.conf
-sed -i '' 's|https://mirror-master.dragonflybsd.org/dports/|@CACHE@/dragonflybsd/|' \
-    /tmp/target/usr/local/etc/pkg/repos/df-latest.conf
-@END_CACHE@
 @RETRY@
 retry_install 1800 chroot /tmp/target /usr/local/sbin/pkg install -y python314
 # The copied image can have an older OpenSSL ABI than the package repository.

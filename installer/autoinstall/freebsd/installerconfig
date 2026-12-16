@@ -12,13 +12,6 @@ echo 'comconsole_speed="115200"' >> /boot/loader.conf
 mkdir -m 700 -p /root/.ssh
 echo '@KEY@' > /root/.ssh/authorized_keys
 echo 'PermitRootLogin prohibit-password' >> /etc/ssh/sshd_config
-@IF_CACHE@
-# Keep the vendor's ABI, channels and trusted fingerprints for pkg bootstrap.
-mkdir -p /usr/local/etc/pkg/repos
-sed -e 's|pkg+https://pkg.FreeBSD.org/|@CACHE@/freebsd/|g' \
-    -e 's/mirror_type: "srv"/mirror_type: "none"/' \
-    /etc/pkg/FreeBSD.conf > /usr/local/etc/pkg/repos/FreeBSD.conf
-@END_CACHE@
 @RETRY@
 retry_install 1800 env ASSUME_ALWAYS_YES=yes pkg install -y python315
 ln -sf /usr/local/bin/python3.15 /usr/local/bin/python3

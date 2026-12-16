@@ -24,26 +24,6 @@ class CacheTest(unittest.TestCase):
         self.vm.recipe = HERE / "autoinstall" / group
         return self.vm.render(filename).read_text()
 
-    def test_tls(self):
-        with self.assertRaises(ValueError):
-            cache_url({"package_cache_tls_url": "http://cache.test"}, tls=True)
-        self.vm.cache = cache_url({"package_cache_tls_url": "https://cache.test:8443"}, tls=True)
-        self.vm.cache_cert = self.vm.work / "cache.crt"
-        subprocess.run(["openssl", "req", "-new", "-newkey", "ec", "-pkeyopt",
-                        "ec_paramgen_curve:prime256v1", "-x509", "-nodes", "-days", "1",
-                        "-addext", "subjectAltName=DNS:cache.test",
-                        "-subj", "/CN=cache.test", "-keyout", self.vm.work / "key",
-                        "-out", self.vm.cache_cert], check=True, capture_output=True)
-        for group, file in [("netbsd", "rc"), ("dragonflybsd", "install.sh")]:
-            script = self.render(group, file)
-            self.assertIn("https://cache.test:8443/" + group, script)
-            self.assertIn("BEGIN CERTIFICATE", script)
-            self.assertNotIn("PRIVATE KEY", script)
-            subprocess.run(["sh", "-n"], input=script, text=True, check=True)
-        self.vm.cache = ""
-        self.assertIn("https://cdn.netbsd.org", self.render("netbsd", "rc"))
-        self.assertNotIn("PKG_ENV", self.render("dragonflybsd", "install.sh"))
-
     def test_cache_origin(self):
         self.assertEqual(cache_url({}), "")
         for value in ["http://u:p@host", "http://host:99999", "http://host/$x", "http://host\ncmd"]:
@@ -69,30 +49,29 @@ class CacheTest(unittest.TestCase):
             ])
             self.assertLess(script.index(block), script.index("emerge --getbinpkg"))
             self.assertEqual(f'GENTOO_MIRRORS="{cache}/gentoo https://distfiles.gentoo.org"' in script, bool(cache))
-            self.assertEqual(f'|{cache}/gentoo/releases/|' in script, bool(cache))
+            self.assertNotIn("binrepos.conf", script)
 
-    def test_apt(self):
-        debian = self.render("debian", "preseed.cfg")
-        self.assertIn("mirror/http/hostname string 192.0.2.1:8080", debian)
-        self.assertIn("apt-setup/security_host string 192.0.2.1:8080", debian)
-        self.assertNotIn("deb.debian.org", debian)
-        ubuntu = self.render("ubuntu", "user-data")
-        self.assertIn(self.vm.cache + "/ubuntu/", ubuntu)
-        self.assertIn(self.vm.cache + "/ubuntu-security/", ubuntu)
-        self.vm.cache = ""
-        self.assertIn("deb.debian.org", self.render("debian", "preseed.cfg"))
-        self.assertNotIn("mirror-selection", self.render("ubuntu", "user-data"))
-
-    def test_signed_bsd(self):
-        freebsd = self.render("freebsd", "installerconfig")
-        self.assertLess(freebsd.index(self.vm.cache + "/freebsd/"), freebsd.index("pkg install"))
-        self.assertIn('mirror_type: "none"', freebsd)
-        openbsd = self.render("openbsd", "install.sh")
-        self.assertLess(openbsd.index(self.vm.cache + "/openbsd"), openbsd.index("reboot"))
-        self.assertNotIn("pkg_add", openbsd)
-        self.vm.cache = ""
-        self.assertNotIn("installurl", self.render("openbsd", "install.sh"))
-        self.assertNotIn("FreeBSD.conf", self.render("freebsd", "installerconfig"))
+    def test_upstream_with_and_without_cache(self):
+        for cache in (self.vm.cache, ""):
+            self.vm.cache = cache
+            debian = self.render("debian", "preseed.cfg")
+            self.assertIn("mirror/http/hostname string deb.debian.org", debian)
+            self.assertNotIn("apt-setup/security_host", debian)
+            ubuntu = self.render("ubuntu", "user-data")
+            self.assertIn("http://archive.ubuntu.com/ubuntu/", ubuntu)
+            self.assertIn("http://security.ubuntu.com/ubuntu/", ubuntu)
+            self.assertNotIn("192.0.2.1", debian + ubuntu)
+            for group, file, upstream in [
+                ("netbsd", "rc", "https://cdn.netbsd.org/pub/pkgsrc/packages/"),
+                ("dragonflybsd", "install.sh", "pkg install -y python"),
+                ("freebsd", "installerconfig", "pkg install -y python"),
+                ("openbsd", "install.sh", "https://cdn.openbsd.org/pub/OpenBSD"),
+            ]:
+                script = self.render(group, file)
+                self.assertIn(upstream, script)
+                for forbidden in ("192.0.2.1", "cache.pem", "FreeBSD.conf", "df-latest.conf"):
+                    self.assertNotIn(forbidden, script)
+                subprocess.run(["sh", "-n"], input=script, text=True, check=True)
 
     def test_rpm_media(self):
         self.vm.linux = Mock()
@@ -104,13 +83,9 @@ class CacheTest(unittest.TestCase):
             self.vm.recipe = HERE / "autoinstall/fedora"
             runpy.run_path(str(self.vm.recipe / "prepare.py"))["prepare"](self.vm)
             cmdline = self.vm.linux.call_args.args[2]
-            self.assertEqual("inst.repo=http://192.0.2.1:8080/fedora/releases/45/" in cmdline, enabled)
-            self.assertEqual("repos.override.d" in self.render("fedora", "ks.cfg"), enabled)
+            self.assertIn("inst.repo=https://download.fedoraproject.org/pub/fedora/linux/releases/45/", cmdline)
+            self.assertNotIn("repos.override.d", self.render("fedora", "ks.cfg"))
             self.vm.recipe = HERE / "autoinstall/opensuse"
             runpy.run_path(str(self.vm.recipe / "prepare.py"))["prepare"](self.vm)
             data = json.loads(self.vm.seed.call_args.args[1].read_text())
-            scripts = data["scripts"]["post"]
-            self.assertEqual(len(scripts), 2 if enabled else 1)
-            if enabled:
-                self.assertIn(self.vm.cache + "/opensuse", scripts[1]["content"])
-                subprocess.run(["sh", "-n"], input=scripts[1]["content"], text=True, check=True)
+            self.assertEqual([s["name"] for s in data["scripts"]["post"]], ["tmpfs.sh"])

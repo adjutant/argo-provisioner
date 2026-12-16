@@ -6,7 +6,5 @@ chmod 644 /disklabel
 hostname -s > /mnt/etc/myname
 chmod 1777 /mnt/tmp
 echo 'swap /tmp mfs rw,nosuid,nodev,-s=2G 0 0' >> /mnt/etc/fstab
-@IF_CACHE@
-echo '@CACHE@/openbsd' > /mnt/etc/installurl
-@END_CACHE@
+echo 'https://cdn.openbsd.org/pub/OpenBSD' > /mnt/etc/installurl
 reboot
