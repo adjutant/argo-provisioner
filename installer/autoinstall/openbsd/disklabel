@@ -1,0 +1,10 @@
+/ 150M-1G 5%
+swap 8G
+/tmp 120M-4G 8%
+/var 80M-20G 13%
+/usr 1500M-30G 10%
+/usr/X11R6 384M-1G 3%
+/usr/local 1G-20G 15%
+/usr/src 2G-5G 2%
+/usr/obj 8G-10G 4%
+/home 1G-*
