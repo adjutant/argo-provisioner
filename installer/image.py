@@ -43,7 +43,7 @@ def main():
     args = parser.parse_args()
     inv = tomllib.loads(args.inventory.read_text())
     settings = inv['all']['vars']
-    hosts = {name for group in inv.values() for name in group.get('hosts', {})}
+    hosts = {name: values for group in inv.values() for name, values in group.get('hosts', {}).items()}
     if (settings['kvm_host'] not in ('localhost', '127.0.0.1', '::1')
             or settings['kvm_uri'] != args.uri or not set(args.hosts) <= hosts
             or len(set(args.hosts)) != len(args.hosts)):
@@ -88,10 +88,21 @@ def main():
         try:
             if state == 'running':
                 run(*virsh, 'shutdown', name)
-                deadline = time.monotonic() + args.shutdown_timeout
+                started = time.monotonic()
+                deadline = started + args.shutdown_timeout
+                used_ssh = False
                 while run(*virsh, 'domstate', name) != 'shut off':
                     if time.monotonic() >= deadline:
                         raise ValueError(f'{name}: graceful shutdown timed out; no image created')
+                    if not used_ssh and time.monotonic() - started >= 20:
+                        print(f'{name}: ACPI shutdown pending; requesting native shutdown over SSH', flush=True)
+                        subprocess.run([
+                            'ssh', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=5',
+                            '-o', 'StrictHostKeyChecking=yes', '-p', str(hosts[name].get('ansible_port', 22)),
+                            'root@' + hosts[name]['ansible_host'], 'sh', '-s',
+                        ], input='if command -v poweroff >/dev/null 2>&1; then poweroff; else shutdown -p now; fi\n',
+                            text=True, timeout=15, check=True)
+                        used_ssh = True
                     time.sleep(2)
             (args.output / (name + '-domain.xml')).write_text(saved)
             volume_xml = args.output / (name + '-volume.xml')

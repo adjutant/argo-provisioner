@@ -113,7 +113,8 @@ Create independent QCOW2 images in a separate libvirt storage pool, similar to
 machine images used to launch new cloud instances. Run on the configured local
 KVM host and select only fully provisioned guests. Each selected running guest
 is gracefully shut down for a consistent copy, then restarted on its original
-disk. The command preserves active disk locations and refuses existing image
+disk. If the virtual power button has no effect, it requests native shutdown
+over root SSH using the existing trusted guest key. The command preserves active disk locations and refuses existing image
 names. It copies through libvirt, so controller access to pool files is unnecessary.
 
 ```sh
