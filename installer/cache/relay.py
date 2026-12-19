@@ -34,6 +34,21 @@ def package_path(group, path):
     return False
 
 
+def cache_path(group, route, suffix):
+    """Translate an upstream URL path to the router's existing cache namespace."""
+    prefix = route['cache_prefix']
+    strip = {'ubuntu': '/ubuntu', 'debian': '/debian',
+             'fedora': '/pub/fedora/linux', 'dragonflybsd': '/dports',
+             'netbsd': '/pub/pkgsrc/packages', 'openbsd': '/pub/OpenBSD'}.get(group, '')
+    if group == 'debian' and suffix.startswith('/debian-security/'):
+        prefix, strip = '/debian-security', '/debian-security'
+    if group == 'ubuntu' and 'security.ubuntu.com' in route['origin']:
+        prefix = '/ubuntu-security'
+    if strip and suffix.startswith(strip + '/'):
+        suffix = suffix[len(strip):]
+    return prefix + suffix
+
+
 class Relay(ThreadingHTTPServer):
     daemon_threads = True
 
@@ -73,7 +88,7 @@ class Handler(BaseHTTPRequestHandler):
         cached = config.get('cache_url') and package_path(config['group'], suffix) and not parsed.query and not head
         if cached:
             try:
-                cached = self.from_cache(config['cache_url'].rstrip('/') + route['cache_prefix'] + suffix, headers)
+                cached = self.from_cache(config['cache_url'].rstrip('/') + cache_path(config['group'], route, suffix), headers)
             except OSError as error:
                 self.log_error('cache unavailable locally (%s); using upstream', error)
                 cached = None

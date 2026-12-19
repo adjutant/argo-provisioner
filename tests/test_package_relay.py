@@ -112,3 +112,21 @@ class RelayTest(unittest.TestCase):
                             ('gentoo', '/releases/amd64/a.gpkg.tar'), ('fedora', '/a.rpm'),
                             ('opensuse', '/a.rpm'), ('debian', '/pool/a.deb')]:
             self.assertTrue(relay.package_path(group, path), (group, path))
+
+    def test_router_paths_match_the_existing_cache_namespaces(self):
+        cases = [
+            ('ubuntu', 'https://archive.ubuntu.com', '/ubuntu/pool/a.deb', '/ubuntu/pool/a.deb'),
+            ('ubuntu', 'https://security.ubuntu.com', '/ubuntu/pool/a.deb', '/ubuntu-security/pool/a.deb'),
+            ('debian', 'https://deb.debian.org', '/debian/pool/a.deb', '/debian/pool/a.deb'),
+            ('debian', 'https://security.debian.org', '/debian-security/pool/a.deb', '/debian-security/pool/a.deb'),
+            ('fedora', 'https://download.fedoraproject.org', '/pub/fedora/linux/releases/45/a.rpm', '/fedora/releases/45/a.rpm'),
+            ('opensuse', 'https://cdn.opensuse.org', '/distribution/a.rpm', '/opensuse/distribution/a.rpm'),
+            ('freebsd', 'https://pkg.FreeBSD.org', '/ABI/All/a.pkg', '/freebsd/ABI/All/a.pkg'),
+            ('dragonflybsd', 'https://mirror-master.dragonflybsd.org', '/dports/ABI/All/a.pkg', '/dragonflybsd/ABI/All/a.pkg'),
+            ('netbsd', 'https://cdn.netbsd.org', '/pub/pkgsrc/packages/All/a.tgz', '/netbsd/All/a.tgz'),
+            ('openbsd', 'https://cdn.openbsd.org', '/pub/OpenBSD/8.0/packages/amd64/a.tgz', '/openbsd/8.0/packages/amd64/a.tgz'),
+            ('gentoo', 'https://distfiles.gentoo.org', '/releases/a.gpkg.tar', '/gentoo/releases/a.gpkg.tar'),
+        ]
+        for group, origin, path, expected in cases:
+            with self.subTest(group=group):
+                self.assertEqual(relay.cache_path(group, {'origin': origin, 'cache_prefix': '/' + group}, path), expected)
