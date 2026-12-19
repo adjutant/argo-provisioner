@@ -1,4 +1,7 @@
 ---
+- ansible.builtin.import_tasks: ../package-cache.yml
+  when: manage_package_cache | default(true) | bool
+
 - name: Provision the dragonflybsd development environment
   vars:
     bash_path: /usr/local/bin/bash

@@ -1,6 +1,9 @@
 [archlinux.hosts]
 archlinux-core-01 = { ansible_host = "10.11.1.18" }
 
+[archlinux.vars]
+arch_mirror_servers = ["http://mirror.bizflycloud.vn/archlinux/$repo/os/$arch"]
+
 [gentoo.hosts]
 gentoo-core-01 = { ansible_host = "10.11.1.19" }
 

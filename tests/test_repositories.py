@@ -50,6 +50,7 @@ class RepositoryTest(unittest.TestCase):
             (installer / "tasks").mkdir(parents=True)
             shutil.copy(ROOT / "argo", root)
             shutil.copy(ROOT / "installer/repositories.yml", installer)
+            shutil.copy(ROOT / "installer/tasks/package-cache.yml", installer / "tasks")
             source = (ROOT / "installer/tasks/restore-repositories.yml").read_text()
             # Redirect every lookup to a fixture and replace all privileged commands.
             source = source.replace('paths: "{{ item[0] }}"', 'paths: "{{ playbook_dir }}/{{ inventory_hostname }}{{ item[0] }}"')
@@ -58,7 +59,7 @@ class RepositoryTest(unittest.TestCase):
             self.assertIn('paths: "{{ playbook_dir }}/{{ inventory_hostname }}', source)
             self.assertEqual(source.count("ansible.builtin.command: /bin/true"), 2)
             (installer / "tasks/restore-repositories.yml").write_text(source.replace('poll: 5', 'poll: 1'))
-            inv = ['[all.vars]', 'ansible_connection = "local"', 'package_install_timeout = 60',
+            inv = ['[all.vars]', 'ansible_connection = "local"', 'package_install_timeout = 60', 'manage_package_cache = false',
                    f'legacy_cache_url = "{HTTP}"', f'legacy_cache_tls_url = "{TLS}"']
             for group, files in FILES.items():
                 inv += [f'[{group}.hosts]', f'test-{group} = {{}}']

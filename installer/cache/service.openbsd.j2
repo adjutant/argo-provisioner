@@ -1,0 +1,7 @@
+#!/bin/ksh
+daemon="{{ cache_python }}"
+daemon_flags="/usr/local/libexec/argo-cache/relay.py /etc/argo-cache/relay.json --user nobody"
+rc_bg=YES
+rc_reload=NO
+. /etc/rc.d/rc.subr
+rc_cmd "$1"

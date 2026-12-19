@@ -89,23 +89,42 @@ Omit `--tags sudo` to continue through package and developer tool installation.
 
 ## Package cache
 
-All ten installers keep upstream package repositories. Only Arch and
-Gentoo use the optional HTTP cache in `installer/inventory.toml`.
+All ten guests use **package cache first, upstream fallback**, including manual
+package commands and updates after provisioning. Repository metadata comes from
+upstream. Keep `package_cache_url` in `installer/inventory.toml` pointed at the
+optional router cache.
 
-- Arch uses pacman's `CacheServer` alongside the normal mirror list.
-- Gentoo can fetch the stage archive and source files through the cache
-  with direct upstream fallback. Portage uses the upstream binary repository.
+- Arch uses native pacman `CacheServer` and independent upstream `Server` lines.
+  Set `arch_mirror_servers` in inventory to select those upstream mirrors.
+- The other nine guests run a small Python transport on loopback, port 18080
+  by default. Native repository URLs point at this local transport, which keeps
+  their original HTTP/HTTPS upstream origins in `/etc/argo-cache/relay.json`.
+  Package requests try the router first; HTTP errors, missing packages, refused
+  connections, timeouts and truncated cache downloads fall back to the original
+  upstream URL before replying to the package manager. Metadata bypasses the
+  router. Native signing policies and package integrity checks stay enabled.
+- The transport runs as `nobody` through the host's native startup service:
+  `argo-cache` on Linux and `argo_cache` on BSD. The local service must be running;
+  availability of the router cache is never required. Linux logs are available
+  through the service manager; BSD daemon logs use `/var/log/argo-cache.log`
+  (OpenBSD uses its native rc.d logging).
 
-Set `package_cache_url` to an empty string to skip caching on fresh installs.
-No installer requires a router certificate. On Ubuntu, provisioning configures
-both the security server and the main Ubuntu archive for the signed security
-suite, so APT has a second source for missing package files.
+`package_cache_timeout` limits a stalled router read to five seconds and
+`package_cache_budget` limits a cache attempt to twenty seconds by default.
+Both are configurable in inventory, as are `package_cache_port` and
+`package_upstream_timeout`. Files are buffered before serving a cache hit so a
+partial download can be discarded safely. Cache transport never disables TLS
+verification or vendor signature checks. No private router certificate is needed.
+
+The initial OS installer and Python bootstrap can still use upstream directly;
+the persistent configuration is installed before Ansible provisions packages.
+Gentoo's stage archive also has an explicit cache-first upstream fallback.
 
 ### Existing guests
 
 Use the original cache addresses in `legacy_cache_url` and
 `legacy_cache_tls_url` to identify settings from older installs.
-Preview or apply the repair independently of provisioning.
+Preview or apply the configuration independently of provisioning.
 
 ```sh
 ./argo repositories --check --diff
@@ -113,7 +132,14 @@ Preview or apply the repair independently of provisioning.
 ```
 
 The playbook backs up modified files and refreshes affected package
-indexes. It installs no upgrades. If an index refresh fails, retry with
+indexes. It installs no upgrades. Original client files are backed up under
+`/etc/argo-cache/upstream/`. Set `package_cache_url` to an empty string and rerun
+`./argo repositories` to restore direct upstream URLs and disable the local
+transport. Reapply this command after a distribution upgrade or vendor repository
+reconfiguration. openSUSE's repository service is disabled while the transport
+is configured so it cannot replace the managed URLs during a refresh.
+
+If an index refresh fails, retry with
 `./argo repositories -e refresh_repositories=true --limit ubuntu`,
 substituting the affected guest or group. The same migration runs before
 package installation during `setup`, `configure` and `access`.

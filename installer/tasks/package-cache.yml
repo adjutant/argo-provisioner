@@ -1,0 +1,138 @@
+---
+- name: Configure cache-first package downloads with upstream fallback
+  become: true
+  vars:
+    cache_group: "{{ group_names | first }}"
+    cache_service: "{{ 'argo-cache' if cache_group in ['ubuntu', 'debian', 'fedora', 'opensuse', 'gentoo'] else 'argo_cache' }}"
+    cache_kind: "{{ 'openrc' if cache_group == 'gentoo' else 'openbsd' if cache_group == 'openbsd' else 'bsd' if cache_group in ['freebsd', 'dragonflybsd', 'netbsd'] else 'systemd' }}"
+    cache_service_paths:
+      systemd: /etc/systemd/system/argo-cache.service
+      openrc: /etc/init.d/argo-cache
+      openbsd: /etc/rc.d/argo_cache
+      bsd: "{{ '/etc/rc.d/argo_cache' if cache_group == 'netbsd' else '/usr/local/etc/rc.d/argo_cache' }}"
+    cache_python: "{{ ansible_python_interpreter | default(ansible_facts.discovered_interpreter_python) }}"
+  tags: [repositories, packages, sudo]
+  block:
+    - name: Validate the optional cache endpoint and listener settings
+      ansible.builtin.assert:
+        that:
+          - package_cache_url | default('') == '' or package_cache_url is match('^https?://[^\s?#@]+$')
+          - package_cache_port | int > 1024
+          - package_cache_port | int < 65536
+          - package_cache_timeout | int > 0
+          - package_cache_budget | int >= package_cache_timeout | int
+        quiet: true
+
+    - name: Create root-owned package transport directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: '0755'
+      loop: [/etc/argo-cache, /usr/local/libexec/argo-cache]
+
+    - name: Install the package transport and configuration helper
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/cache/{{ item }}.py"
+        dest: "/usr/local/libexec/argo-cache/{{ item }}.py"
+        mode: '0755'
+      loop: [relay, configure]
+      register: cache_program
+
+    - name: Write portable package cache settings
+      ansible.builtin.copy:
+        dest: /etc/argo-cache/settings.json
+        mode: '0644'
+        content: >-
+          {{ {'group': cache_group,
+              'cache_url': package_cache_url | default('') | regex_replace('/+$', ''),
+              'port': package_cache_port | int,
+              'cache_timeout': package_cache_timeout | int,
+              'cache_budget': package_cache_budget | int,
+              'upstream_timeout': package_upstream_timeout | int,
+              'arch_mirror_servers': arch_mirror_servers | default([]),
+              'fedora_repositories': package_cache_fedora_repositories} | to_nice_json }}
+
+    - name: Plan or apply persistent package manager settings
+      ansible.builtin.command:
+        argv: >-
+          {{ [cache_python, '/usr/local/libexec/argo-cache/configure.py', '/etc/argo-cache/settings.json']
+             + (['--check'] if ansible_check_mode else []) }}
+      check_mode: false
+      register: cache_configured
+      changed_when: (cache_configured.stdout | from_json).changed
+      # Fresh check-mode runs must not execute files that have not been copied.
+      when: not ansible_check_mode or not cache_program.changed
+
+    - name: Install the native package transport startup service
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/cache/service.{{ cache_kind }}.j2"
+        dest: "{{ cache_service_paths[cache_kind] }}"
+        mode: "{{ '0644' if cache_kind == 'systemd' else '0755' }}"
+      register: cache_unit
+      when: cache_group != 'archlinux'
+
+    - name: Reload changed systemd service definitions
+      ansible.builtin.systemd_service:
+        daemon_reload: true
+      when: cache_group != 'archlinux' and cache_kind == 'systemd' and cache_unit.changed
+
+    - name: Enable and start the package transport or stop it when caching is disabled
+      ansible.builtin.service:
+        name: "{{ cache_service }}"
+        enabled: "{{ package_cache_url | default('') | length > 0 }}"
+        state: "{{ 'restarted' if cache_program.changed or cache_unit.changed or cache_configured.changed else 'started' }}"
+      when:
+        - cache_group != 'archlinux'
+        - package_cache_url | default('') | length > 0
+        - not ansible_check_mode
+
+    - name: Stop and disable the transport after restoring upstream URLs
+      ansible.builtin.service:
+        name: "{{ cache_service }}"
+        enabled: false
+        state: stopped
+      when:
+        - cache_group != 'archlinux'
+        - package_cache_url | default('') | length == 0
+        - not ansible_check_mode
+
+    - name: Verify that the local package transport is listening
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: "{{ package_cache_port | int }}"
+        timeout: 20
+      when:
+        - cache_group != 'archlinux'
+        - package_cache_url | default('') | length > 0
+        - not ansible_check_mode
+
+    - name: Refresh upstream metadata after changing package transport URLs
+      vars:
+        refresh:
+          ubuntu: apt-get -o APT::Update::Error-Mode=any update
+          debian: apt-get -o APT::Update::Error-Mode=any update
+          fedora: dnf --refresh makecache
+          opensuse: zypper --non-interactive refresh
+          freebsd: /usr/local/sbin/pkg update -f
+          dragonflybsd: /usr/local/sbin/pkg update -f
+          netbsd: /usr/pkg/bin/pkgin -y update
+      ansible.builtin.command: "{{ refresh[cache_group] }}"
+      async: "{{ package_install_timeout }}"
+      poll: 5
+      retries: 2
+      when:
+        - cache_group in refresh
+        - cache_configured.changed
+        - not ansible_check_mode
+  rescue:
+    - name: Restore direct upstream URLs if package transport setup fails
+      ansible.builtin.command:
+        argv: ["{{ cache_python }}", /usr/local/libexec/argo-cache/configure.py, /etc/argo-cache/settings.json, --disable]
+      when:
+        - cache_configured is defined
+        - not (cache_configured.skipped | default(false))
+        - not ansible_check_mode
+
+    - name: Report the transport setup failure after restoring upstream access
+      ansible.builtin.fail:
+        msg: "Package cache setup failed at {{ ansible_failed_task.name }}: {{ ansible_failed_result.msg | default(ansible_failed_result.stderr | default('see task output')) }}"

@@ -1,0 +1,39 @@
+#!/bin/sh
+# PROVIDE: argo_cache
+# REQUIRE: NETWORKING
+# BEFORE: LOGIN
+# KEYWORD: shutdown
+
+. /etc/rc.subr
+name="argo_cache"
+rcvar="{{ 'argo_cache' if cache_group == 'netbsd' else 'argo_cache_enable' }}"
+pidfile="/var/run/argo_cache.pid"
+command="{{ cache_python }}"
+start_cmd="argo_cache_start"
+stop_cmd="argo_cache_stop"
+status_cmd="argo_cache_status"
+
+argo_cache_status() {
+    test -r "$pidfile" || return 1
+    cache_pid=$(cat "$pidfile")
+    case "$cache_pid" in ''|*[!0-9]*) return 1 ;; esac
+    kill -0 "$cache_pid" 2>/dev/null || return 1
+    ps -p "$cache_pid" -o args= | grep -F '/usr/local/libexec/argo-cache/relay.py' >/dev/null
+}
+argo_cache_start() {
+    argo_cache_status && return 0
+    "$command" /usr/local/libexec/argo-cache/relay.py /etc/argo-cache/relay.json \
+        --daemon --user nobody --pidfile "$pidfile" --logfile /var/log/argo-cache.log
+}
+argo_cache_stop() {
+    argo_cache_status || return 0
+    kill "$(cat "$pidfile")"
+    count=0
+    while argo_cache_status && test "$count" -lt 20; do
+        sleep 1
+        count=$((count + 1))
+    done
+    ! argo_cache_status
+}
+load_rc_config "$name"
+run_rc_command "$1"

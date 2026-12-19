@@ -1,8 +1,10 @@
 ---
-- name: Restore upstream package repositories on existing guests
+- name: Configure cache-first package downloads with independent upstream fallback
   hosts: all
   remote_user: root
   gather_facts: false
   strategy: free
   tasks:
     - ansible.builtin.import_tasks: tasks/restore-repositories.yml
+    - ansible.builtin.import_tasks: tasks/package-cache.yml
+      when: manage_package_cache | default(true) | bool

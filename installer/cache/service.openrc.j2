@@ -1,0 +1,10 @@
+#!/usr/bin/openrc-run
+description="Argo optional package cache with upstream fallback"
+command="{{ cache_python }}"
+command_args="/usr/local/libexec/argo-cache/relay.py /etc/argo-cache/relay.json"
+command_user="nobody"
+supervisor="supervise-daemon"
+respawn_delay=2
+depend() {
+    need net
+}

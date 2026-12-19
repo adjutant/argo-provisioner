@@ -6,3 +6,15 @@ guest_ready_timeout: 1200
 package_install_timeout: 3600
 tool_install_timeout: 1800
 download_timeout: 600
+
+# The router cache is an optimization. Bound each package's cache attempt,
+# then use its original upstream URL independently of the router.
+manage_package_cache: true
+package_cache_port: 18080
+package_cache_timeout: 5
+package_cache_budget: 20
+package_upstream_timeout: 120
+package_cache_fedora_repositories:
+  fedora: https://download.fedoraproject.org/pub/fedora/linux/releases/$releasever/Everything/$basearch/os/
+  updates: https://download.fedoraproject.org/pub/fedora/linux/updates/$releasever/Everything/$basearch/
+  fedora-cisco-openh264: https://codecs.fedoraproject.org/openh264/$releasever/$basearch/

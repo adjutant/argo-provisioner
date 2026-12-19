@@ -1,0 +1,14 @@
+[Unit]
+Description=Argo optional package cache with upstream fallback
+After=network.target
+
+[Service]
+User=nobody
+ExecStart={{ cache_python }} /usr/local/libexec/argo-cache/relay.py /etc/argo-cache/relay.json
+Restart=on-failure
+RestartSec=2
+PrivateTmp=true
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
