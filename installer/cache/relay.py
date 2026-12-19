@@ -62,6 +62,13 @@ class Relay(ThreadingHTTPServer):
 class Handler(BaseHTTPRequestHandler):
     protocol_version = 'HTTP/1.1'
 
+    def handle(self):
+        # Native package clients may close a keepalive socket after probing it.
+        try:
+            super().handle()
+        except (ConnectionResetError, BrokenPipeError):
+            pass
+
     def do_HEAD(self):
         self.transfer(head=True)
 
