@@ -77,7 +77,7 @@ def main():
         if state not in ('running', 'shut off'):
             raise ValueError(f'{name}: unexpected state {state}')
         target = name + '-' + args.label + '.qcow2'
-        existing = run(*virsh, 'vol-list', args.pool, '--name').splitlines()
+        existing = [line.split()[0] for line in run(*virsh, 'vol-list', args.pool).splitlines()[2:] if line.split()]
         if target in existing:
             raise ValueError(f'Refusing to replace existing image {target}')
         xml = image_xml(target, run(*virsh, 'vol-dumpxml', '--pool', source_pool, name + '.qcow2'))
