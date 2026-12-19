@@ -116,6 +116,18 @@ Both are configurable in inventory, as are `package_cache_port` and
 partial download can be discarded safely. Cache transport never disables TLS
 verification or vendor signature checks. No private router certificate is needed.
 
+To check fallback on a guest without changing its repository settings or
+installing packages, give the transport verifier a small package URL printed by
+the native package manager:
+
+```sh
+python3 /usr/local/libexec/argo-cache/verify.py 'PACKAGE_URL'
+```
+
+It compares the upstream download against requests through isolated test
+listeners with a cache returning 404 and an offline cache. Both results must be
+true. Arch uses pacman's native fallback instead of this transport verifier.
+
 The initial OS installer and Python bootstrap can still use upstream directly;
 the persistent configuration is installed before Ansible provisions packages.
 Gentoo's stage archive also has an explicit cache-first upstream fallback.

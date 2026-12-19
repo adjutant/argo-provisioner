@@ -35,7 +35,7 @@
         src: "{{ playbook_dir }}/cache/{{ item }}.py"
         dest: "/usr/local/libexec/argo-cache/{{ item }}.py"
         mode: '0755'
-      loop: [relay, configure]
+      loop: [relay, configure, verify]
       register: cache_program
 
     - name: Write portable package cache settings
