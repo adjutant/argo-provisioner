@@ -45,7 +45,7 @@ def main():
     settings = inv['all']['vars']
     hosts = {name: values for group in inv.values() for name, values in group.get('hosts', {}).items()}
     if (settings['kvm_host'] not in ('localhost', '127.0.0.1', '::1')
-            or settings['kvm_uri'] != args.uri or not set(args.hosts) <= hosts
+            or settings['kvm_uri'] != args.uri or not set(args.hosts) <= hosts.keys()
             or len(set(args.hosts)) != len(args.hosts)):
         parser.error('Select unique inventory guests on the configured local KVM host')
     if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,80}', args.label):
