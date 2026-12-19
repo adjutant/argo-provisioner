@@ -1,5 +1,5 @@
 ---
-# Ubuntu 26.10
+# Ubuntu Server 26.04 LTS
 # Enable the official Universe component.
 os_packages:
   - ubuntu-minimal

@@ -10,6 +10,16 @@ doesn't require editing scripts.
 
 ## Set up the cluster
 
+The build and test targets are Debian 13, Ubuntu Server 26.04 LTS, openSUSE
+Leap 16.1, Fedora 45, FreeBSD 15.2, DragonFly BSD 6.4.2, NetBSD 11.1 and
+OpenBSD 8.0, plus current rolling Arch Linux and Gentoo. macOS runs on a
+physical Mac and is outside this automation.
+
+Use the latest point-release installer for each target and keep exactly one
+ISO in each OS media directory. Changing installation media affects fresh
+installs only; `setup` reuses matching existing guests without reinstalling
+their OS.
+
 Run from the repository root with the SSH identity for the guests.
 `./argo` uses `ansible-playbook` from your PATH or runs Ansible through
 `uv`. The launcher uses Python 3.11+ to count inventory guests.
