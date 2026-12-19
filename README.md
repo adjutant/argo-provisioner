@@ -87,6 +87,26 @@ if Python reports a missing OpenSSL library, the repair first upgrades
 `security/openssl` and affected dependencies and checks Python TLS again.
 Omit `--tags sudo` to continue through package and developer tool installation.
 
+## Rebuild from empty disks
+
+Run the purge script on the inventory's local KVM host with its explicit libvirt
+URI. It validates all inventory domains and disk ownership before deleting any.
+The first command only previews; the second stops and undefines those guests,
+deletes their dedicated volumes and installer staging, and removes their old
+SSH host keys. Shared networks, DHCP reservations and installer ISOs remain.
+This deletes guest data; it does not securely erase underlying storage sectors.
+
+```sh
+python3 installer/purge.py --uri qemu:///system
+python3 installer/purge.py --uri qemu:///system --execute
+./argo setup
+```
+
+The purge refuses unexpected domain layouts and disks shared by other guests.
+Use `--inventory` and `--known-hosts` to select alternative configuration files.
+Fresh installation assigns new MAC addresses and updates the retained DHCP
+reservations before starting each installer.
+
 ## Package cache
 
 All ten guests use **package cache first, upstream fallback**, including manual
