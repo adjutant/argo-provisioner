@@ -107,6 +107,29 @@ Use `--inventory` and `--known-hosts` to select alternative configuration files.
 Fresh installation assigns new MAC addresses and updates the retained DHCP
 reservations before starting each installer.
 
+## Reusable boot images
+
+Create independent QCOW2 images in a separate libvirt storage pool, similar to
+machine images used to launch new cloud instances. Run on the configured local
+KVM host and select only fully provisioned guests. Each selected running guest
+is gracefully shut down for a consistent copy, then restarted on its original
+disk. The command preserves active disk locations and refuses existing image
+names. It copies through libvirt, so controller access to pool files is unnecessary.
+
+```sh
+python3 installer/image.py --uri qemu:///system --pool snapshot \
+  --output ./boot-image-manifests --label provisioned-20261220 \
+  archlinux-core-01 gentoo-core-01 debian-core-01 fedora-core-01 \
+  opensuse-core-01 freebsd-core-01 dragonflybsd-core-01 netbsd-core-01 openbsd-core-01
+```
+
+The output directory contains image manifests and the original domain XML for
+reference. Images have no backing-file dependency on their source VM. In
+virt-manager, copy an image into the active disk pool for each new VM, then
+choose **Import existing disk image**. Keep the stored image as the reusable
+baseline. Assign the new guest its own hostname, network reservation and SSH
+host keys. These are disk images, not entries in virt-manager's snapshot tree.
+
 ## Package cache
 
 All ten guests use **package cache first, upstream fallback**, including manual
