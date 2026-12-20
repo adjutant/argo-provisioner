@@ -68,23 +68,22 @@ class UpgradePolicyTest(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stdout)
             self.assertEqual(len((work / 'upgrades').read_text().splitlines()), count + 1)
 
-    def test_native_upgrade_commands_for_all_platforms(self):
-        with tempfile.TemporaryDirectory() as folder:
-            work = Path(folder)
-            source = (INSTALLER / 'tasks/upgrade-packages.yml').read_text()
-            # Replace absolute BSD binaries with the same executable names in PATH.
-            for prefix in ('/usr/local/sbin/', '/usr/pkg/bin/'):
-                source = source.replace(prefix, '')
-            source = source.replace('become: true', 'become: false').replace('poll: 5', 'poll: 1')
-            (work / 'upgrade.yml').write_text(source)
-            for name in ('pacman', 'emerge', 'apt-get', 'dnf', 'zypper', 'pkg', 'pkgin', 'pkg_add'):
-                path = work / name
-                path.write_text('#!/bin/sh\nprintf "%s" "${0##*/}" >> "$ARGO_LOG"\nprintf " <%s>" "$@" >> "$ARGO_LOG"\nprintf "\\n" >> "$ARGO_LOG"\n')
-                path.chmod(0o755)
-            groups = ['archlinux', 'gentoo', 'ubuntu', 'debian', 'fedora', 'opensuse',
-                      'freebsd', 'dragonflybsd', 'netbsd', 'openbsd']
-            (work / 'hosts').write_text('\n'.join(f'[{g}]\nmock-{g} ansible_connection=local' for g in groups))
-            result = run_local(work, '''- hosts: all
+    def run_package_commands(self, work, groups, fail=False):
+        source = (INSTALLER / 'tasks/upgrade-packages.yml').read_text()
+        # Replace absolute BSD binaries with the same executable names in PATH.
+        for prefix in ('/usr/local/sbin/', '/usr/pkg/bin/'):
+            source = source.replace(prefix, '')
+        source = source.replace('become: true', 'become: false').replace('poll: 5', 'poll: 1\n  delay: 0')
+        (work / 'upgrade.yml').write_text(source)
+        for name in ('pacman', 'emerge', 'apt-get', 'dnf', 'zypper', 'pkg', 'pkgin', 'pkg_add'):
+            path = work / name
+            path.write_text('#!/bin/sh\nprintf "%s" "${0##*/}" >> "$ARGO_LOG"\nprintf " <%s>" "$@" >> "$ARGO_LOG"\nprintf "\\n" >> "$ARGO_LOG"\n')
+            if fail:
+                with path.open('a') as script:
+                    script.write('exit 100\n')
+            path.chmod(0o755)
+        (work / 'hosts').write_text('\n'.join(f'[{g}]\nmock-{g} ansible_connection=local' for g in groups))
+        return run_local(work, '''- hosts: all
   gather_facts: false
   environment:
     PATH: "{{ playbook_dir }}:/usr/bin:/bin"
@@ -94,6 +93,13 @@ class UpgradePolicyTest(unittest.TestCase):
   tasks:
     - import_tasks: upgrade.yml
 ''', 'hosts')
+
+    def test_native_upgrade_commands_for_all_platforms(self):
+        with tempfile.TemporaryDirectory() as folder:
+            work = Path(folder)
+            groups = ['archlinux', 'gentoo', 'ubuntu', 'debian', 'fedora', 'opensuse',
+                      'freebsd', 'dragonflybsd', 'netbsd', 'openbsd']
+            result = self.run_package_commands(work, groups)
             self.assertEqual(result.returncode, 0, result.stdout)
             for group in groups:
                 self.assertTrue((work / (group + '.log')).exists(), group)
@@ -101,9 +107,33 @@ class UpgradePolicyTest(unittest.TestCase):
             self.assertIn('<@world>', (work / 'gentoo.log').read_text())
             self.assertIn('<full-upgrade>', (work / 'netbsd.log').read_text())
             self.assertIn('pkg_add <-u> <-I>', (work / 'openbsd.log').read_text())
+            for group in ('ubuntu', 'debian'):
+                refresh, upgrade = (work / (group + '.log')).read_text().splitlines()
+                self.assertEqual(refresh, 'apt-get <--error-on=any> <update>')
+                self.assertIn('<--with-new-pkgs>', upgrade)
+                self.assertIn('<--no-remove>', upgrade)
+                self.assertTrue(upgrade.endswith('<upgrade>'), upgrade)
             for group in ('freebsd', 'dragonflybsd'):
                 self.assertEqual((work / (group + '.log')).read_text().splitlines(),
                                  ['pkg <update> <-f>', 'pkg <upgrade> <-y>'])
+
+    def test_failed_refresh_never_starts_upgrade(self):
+        refreshes = {
+            'gentoo': 'emerge <--sync>',
+            'debian': 'apt-get <--error-on=any> <update>',
+            'ubuntu': 'apt-get <--error-on=any> <update>',
+            'opensuse': 'zypper <--non-interactive> <refresh>',
+            'freebsd': 'pkg <update> <-f>',
+            'dragonflybsd': 'pkg <update> <-f>',
+            'netbsd': 'pkgin <-y> <update>',
+        }
+        with tempfile.TemporaryDirectory() as folder:
+            work = Path(folder)
+            result = self.run_package_commands(work, refreshes, fail=True)
+            self.assertNotEqual(result.returncode, 0, result.stdout)
+            for group, refresh in refreshes.items():
+                self.assertEqual((work / (group + '.log')).read_text().splitlines(),
+                                 [refresh] * 3, group)
 
     def test_upgrade_launcher_selects_configure_and_explicit_flag(self):
         with tempfile.TemporaryDirectory() as folder:

@@ -1,38 +1,41 @@
 ---
+# Ansible continues to the next loop item even after exhausting retries.
+- name: Refresh repository metadata before upgrading packages
+  become: true
+  vars:
+    refresh_commands:
+      gentoo: [emerge, --sync]
+      ubuntu: [apt-get, --error-on=any, update]
+      debian: [apt-get, --error-on=any, update]
+      opensuse: [zypper, --non-interactive, refresh]
+      freebsd: [/usr/local/sbin/pkg, update, -f]
+      dragonflybsd: [/usr/local/sbin/pkg, update, -f]
+      netbsd: [/usr/pkg/bin/pkgin, -y, update]
+  ansible.builtin.command:
+    argv: "{{ refresh_commands[group_names[0]] }}"
+  when: group_names[0] in refresh_commands
+  environment: "{{ {'DEBIAN_FRONTEND': 'noninteractive'} | combine(package_environment | default({})) }}"
+  retries: 2
+  async: "{{ 0 if ansible_check_mode else package_install_timeout }}"
+  poll: 5
+
 - name: Upgrade installed packages from the configured repositories
   become: true
   vars:
     upgrade_commands:
-      archlinux:
-        - [pacman, --sync, --refresh, --sysupgrade, --noconfirm]
-      gentoo:
-        - [emerge, --sync]
-        - [emerge, --getbinpkg, --update, --deep, --newuse, '@world']
-      ubuntu:
-        - [apt-get, update]
-        - [apt-get, -y, -o, 'Dpkg::Options::=--force-confdef', -o, 'Dpkg::Options::=--force-confold', dist-upgrade]
-      debian:
-        - [apt-get, update]
-        - [apt-get, -y, -o, 'Dpkg::Options::=--force-confdef', -o, 'Dpkg::Options::=--force-confold', dist-upgrade]
-      fedora:
-        - [dnf, -y, --refresh, upgrade]
-      opensuse:
-        - [zypper, --non-interactive, refresh]
-        - [zypper, --non-interactive, update]
-      freebsd:
-        - [/usr/local/sbin/pkg, update, -f]
-        - [/usr/local/sbin/pkg, upgrade, -y]
-      dragonflybsd:
-        - [/usr/local/sbin/pkg, update, -f]
-        - [/usr/local/sbin/pkg, upgrade, -y]
-      netbsd:
-        - [/usr/pkg/bin/pkgin, -y, update]
-        - [/usr/pkg/bin/pkgin, -y, full-upgrade]
-      openbsd:
-        - [pkg_add, -u, -I]
+      archlinux: [pacman, --sync, --refresh, --sysupgrade, --noconfirm]
+      gentoo: [emerge, --getbinpkg, --update, --deep, --newuse, '@world']
+      ubuntu: &apt_upgrade
+        [apt-get, -y, --with-new-pkgs, --no-remove, -o, 'Dpkg::Options::=--force-confdef', -o, 'Dpkg::Options::=--force-confold', upgrade]
+      debian: *apt_upgrade
+      fedora: [dnf, -y, --refresh, upgrade]
+      opensuse: [zypper, --non-interactive, update]
+      freebsd: [/usr/local/sbin/pkg, upgrade, -y]
+      dragonflybsd: [/usr/local/sbin/pkg, upgrade, -y]
+      netbsd: [/usr/pkg/bin/pkgin, -y, full-upgrade]
+      openbsd: [pkg_add, -u, -I]
   ansible.builtin.command:
-    argv: "{{ item }}"
-  loop: "{{ upgrade_commands[group_names[0]] }}"
+    argv: "{{ upgrade_commands[group_names[0]] }}"
   environment: "{{ {'DEBIAN_FRONTEND': 'noninteractive'} | combine(package_environment | default({})) }}"
   retries: 2
   async: "{{ 0 if ansible_check_mode else package_install_timeout }}"

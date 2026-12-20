@@ -115,6 +115,11 @@ run does not mark a fresh guest fully provisioned.
 | OpenBSD | `syspatch`, repeated if the tool updates itself |
 | NetBSD, DragonFly BSD | Skipped; installed packages and developer tools still upgrade |
 
+Where the package manager uses a separate repository refresh, Argo stops
+that guest after three failed refresh attempts. On Debian and Ubuntu, Argo
+runs the equivalent of `apt update && apt upgrade -y` with strict index error
+handling. The upgrade allows new dependencies and blocks package removals.
+
 “Latest” follows configured repositories and the installed release, including
 quarterly BSD package branches. Argo does not change OS releases, build an OS
 from source, or reboot guests automatically. Kernel patches may require a
