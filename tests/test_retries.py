@@ -86,7 +86,7 @@ ln -s /bin/true node_modules/.bin/tsc
 """)
             npm.chmod(0o755)
             source = (ROOT / "installer/tasks/development/archlinux.yml").read_text()
-            tasks = source[source.index("    - name: Check for existing dependencies"):]
+            tasks = source[source.index("    - name: Check for existing dependencies"):].split("\n- ansible.builtin.import_tasks: ../package-policy-complete.yml")[0]
             play = work / "test.yml"
             play.write_text("""- hosts: localhost
   connection: local

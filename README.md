@@ -87,6 +87,34 @@ if Python reports a missing OpenSSL library, the repair first upgrades
 `security/openssl` and affected dependencies and checks Python TLS again.
 Omit `--tags sudo` to continue through package and developer tool installation.
 
+## Package upgrades
+
+```sh
+./argo setup                         # new guest: upgrade packages, then provision
+./argo configure                     # existing guest: install missing prerequisites only
+./argo upgrade                       # explicitly upgrade OS packages and managed developer tools
+./argo upgrade --limit ubuntu        # upgrade only selected guests
+./argo setup -e skip_upgrade=true    # skip the first-run full upgrade
+```
+
+The first full provisioning upgrades all installed packages from the configured
+repositories before installing developer prerequisites. Successful provisioning
+writes `/var/lib/argo/provisioned` only after the final checks pass. Later runs
+preserve installed versions of packages, uv, managed Python, Rust, nvm and Node.
+Missing tools are still installed. Guests provisioned by older Argo versions are
+recognized by the managed login profile and are treated as existing guests.
+Use `-e upgrade_packages=true` with `setup`, `configure` or a per-OS playbook
+for the same explicit upgrade behavior. `skip_upgrade=true` takes precedence.
+A failed first provisioning is retried on the next full run. A packages-only
+run does not mark a fresh guest fully provisioned.
+
+“Latest” means the versions offered by the guest's configured release and
+repositories, including quarterly BSD package branches. This does not switch
+OS releases, upgrade BSD base systems, or reboot guests. Kernel updates may
+require a user-run reboot. Native unattended-update services retain their own
+policies. Installing a missing prerequisite or repairing broken libraries can
+also update its required dependencies.
+
 ## Rebuild from empty disks
 
 Run the purge script on the inventory's local KVM host with its explicit libvirt
@@ -344,8 +372,8 @@ Use current package indexes and the installation prerequisites in the guest's
 
 - Linux uses nvm for Node.js LTS and uv for managed Python. BSD uses native
   Node.js, npm and Python with nvm set to `system`.
-- Ubuntu and Debian install Astral's uv in `~/.local/bin` and update it before
-  selecting Python on each run. An existing system copy of uv stays in place.
+- Ubuntu and Debian install Astral's uv in `~/.local/bin` and update it on initial provisioning
+  or an explicit upgrade. An existing system copy of uv stays in place.
 - Rustup tracks stable Rust, including an upstream bootstrap on Gentoo and
   NetBSD. OpenBSD and DragonFly use native Rust.
 - Go uses automatic toolchain selection. C and C++ use native compilers.

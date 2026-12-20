@@ -2,6 +2,8 @@
 - ansible.builtin.import_tasks: ../package-cache.yml
   when: manage_package_cache | default(true) | bool
 
+- ansible.builtin.import_tasks: ../package-policy.yml
+
 - name: Provision the openbsd development environment
   vars:
     bash_path: /usr/local/bin/bash
@@ -77,6 +79,11 @@
         - { name: python3, src: "{{ ansible_python_interpreter }}" }
       when: not ansible_check_mode
 
+    - name: Check for an existing nvm installation
+      ansible.builtin.stat:
+        path: ~/.nvm/nvm.sh
+      register: argo_nvm
+
     - name: Resolve the latest nvm release
       retries: 2
       ansible.builtin.uri:
@@ -85,7 +92,7 @@
       delegate_to: localhost
       register: release
       failed_when: release.json.tag_name | default('') is not match('^v[0-9]+[.][0-9]+[.][0-9]+$')
-      when: not ansible_check_mode
+      when: not ansible_check_mode and (argo_upgrade | bool or not argo_nvm.stat.exists)
 
     - name: Install or update nvm for the login account
       retries: 2
@@ -107,7 +114,7 @@
           echo installed
       register: result
       changed_when: "'installed' in result.stdout_lines"
-      when: not ansible_check_mode
+      when: not ansible_check_mode and (argo_upgrade | bool or not argo_nvm.stat.exists)
 
     - name: Use the native Node.js and npm with nvm
       ansible.builtin.command:
@@ -161,3 +168,5 @@
       when: typescript_project is defined
       register: project
       changed_when: "'installed' in project.stdout_lines"
+
+- ansible.builtin.import_tasks: ../package-policy-complete.yml

@@ -3,11 +3,15 @@ set -eu
 cd "$(dirname "$0")"
 case "${1:-}" in
     setup|install|access|repositories|configure|display) playbook=$1 ;;
+    upgrade) playbook=configure ;;
     status|start|shutdown) playbook=power ;;
-    *) echo "Usage: ./argo {setup|install|access|repositories|configure|display|status|start|shutdown} [Ansible options]" >&2; exit 2 ;;
+    *) echo "Usage: ./argo {setup|install|access|repositories|configure|upgrade|display|status|start|shutdown} [Ansible options]" >&2; exit 2 ;;
 esac
 action=$1
 shift
+if [ "$action" = upgrade ]; then
+    set -- -e upgrade_packages=true "$@"
+fi
 if [ "$playbook" = power ]; then
     set -- "$@" -e "operation=$action"
 elif [ "$playbook" = access ] || [ "$playbook" = repositories ]; then

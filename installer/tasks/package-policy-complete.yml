@@ -1,0 +1,17 @@
+---
+- name: Record successful full provisioning for future runs
+  become: true
+  when: not ansible_check_mode
+  block:
+    - name: Create the provisioning state directory
+      ansible.builtin.file:
+        path: "{{ argo_provisioned_marker | dirname }}"
+        state: directory
+        mode: '0755'
+
+    - name: Mark this guest as provisioned after all checks pass
+      ansible.builtin.copy:
+        dest: "{{ argo_provisioned_marker }}"
+        content: "Argo provisioning completed successfully.\n"
+        mode: '0644'
+        force: false

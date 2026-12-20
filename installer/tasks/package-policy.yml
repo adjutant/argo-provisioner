@@ -1,0 +1,61 @@
+---
+- name: Determine whether package and tool upgrades were requested
+  tags: always
+  block:
+    - name: Check the successful provisioning marker
+      become: true
+      ansible.builtin.stat:
+        path: "{{ argo_provisioned_marker }}"
+      register: argo_provisioned
+
+    - name: Check whether this policy already began provisioning
+      become: true
+      ansible.builtin.stat:
+        path: "{{ argo_provisioned_marker }}.started"
+      register: argo_started
+
+    # Recognize guests built before the explicit marker was introduced.
+    - name: Recognize an existing Argo development profile
+      ansible.builtin.shell: |
+        if test -f ~/.bash_profile; then
+          grep -Fq '# BEGIN Argo login' ~/.bash_profile
+        else
+          exit 1
+        fi
+      register: argo_legacy_profile
+      changed_when: false
+      failed_when: argo_legacy_profile.rc not in [0, 1]
+      check_mode: false
+      when: not argo_provisioned.stat.exists and not argo_started.stat.exists
+
+    - name: Select the upgrade policy for this guest
+      ansible.builtin.set_fact:
+        argo_upgrade: >-
+          {{ not (skip_upgrade | bool) and
+             ((upgrade_packages | bool) or
+              (not argo_provisioned.stat.exists and
+               argo_legacy_profile.rc | default(1) != 0)) }}
+
+    - name: Record the beginning of a fresh provisioning attempt
+      become: true
+      when:
+        - not ansible_check_mode
+        - not argo_provisioned.stat.exists
+        - argo_legacy_profile.rc | default(1) != 0
+      block:
+        - name: Create the provisioning state directory
+          ansible.builtin.file:
+            path: "{{ argo_provisioned_marker | dirname }}"
+            state: directory
+            mode: '0755'
+
+        - name: Distinguish interrupted provisioning from older Argo guests
+          ansible.builtin.copy:
+            dest: "{{ argo_provisioned_marker }}.started"
+            content: "Argo provisioning started.\n"
+            mode: '0644'
+            force: false
+
+- ansible.builtin.import_tasks: upgrade-packages.yml
+  when: argo_upgrade | bool
+  tags: packages

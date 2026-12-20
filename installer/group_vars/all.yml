@@ -18,3 +18,8 @@ package_cache_fedora_repositories:
   fedora: https://download.fedoraproject.org/pub/fedora/linux/releases/$releasever/Everything/$basearch/os/
   updates: https://download.fedoraproject.org/pub/fedora/linux/updates/$releasever/Everything/$basearch/
   fedora-cisco-openh264: https://codecs.fedoraproject.org/openh264/$releasever/$basearch/
+
+# Upgrade on first provisioning only; later upgrades require ./argo upgrade.
+upgrade_packages: false
+skip_upgrade: false
+argo_provisioned_marker: /var/lib/argo/provisioned

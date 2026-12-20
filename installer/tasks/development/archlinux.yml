@@ -2,6 +2,8 @@
 - ansible.builtin.import_tasks: ../package-cache.yml
   when: manage_package_cache | default(true) | bool
 
+- ansible.builtin.import_tasks: ../package-policy.yml
+
 - name: Provision the archlinux development environment
   vars:
     bash_path: /usr/bin/bash
@@ -36,7 +38,7 @@
         stdin: |
           set -eo pipefail
           {{ build_env }}
-          uv python install --default --upgrade 3
+          uv python install --default {{ "--upgrade" if argo_upgrade | default(true) | bool else "" }} 3
       register: result
       changed_when: "'Installed Python' in result.stderr or ' + ' in result.stderr"
 
@@ -47,7 +49,11 @@
         stdin: |
           set -eo pipefail
           {{ build_env }}
-          rustup update stable --no-self-update
+          if {{ argo_upgrade | default(true) | bool | ternary("true", "false") }} || ! rustup toolchain list | grep -q '^stable-'; then
+            rustup update stable --no-self-update
+          else
+            echo unchanged
+          fi
           if ! rustup toolchain list | grep -Eq '^stable-[^ ]+ .*default'; then
             rustup default stable
             echo selected
@@ -63,7 +69,10 @@
           set -eo pipefail
           {{ build_env }}
           {{ node_env }}
-          target=$(nvm version-remote --lts)
+          target=$(nvm version default || true)
+          if {{ argo_upgrade | default(true) | bool | ternary("true", "false") }} || [[ "$target" != v[0-9]* ]]; then
+            target=$(nvm version-remote --lts)
+          fi
           [[ "$target" == v[0-9]* ]]
           if [[ "$(nvm version "$target")" != "$target" ]]; then
             nvm install "$target"
@@ -114,3 +123,5 @@
       when: typescript_project is defined
       register: project
       changed_when: "'installed' in project.stdout_lines"
+
+- ansible.builtin.import_tasks: ../package-policy-complete.yml
