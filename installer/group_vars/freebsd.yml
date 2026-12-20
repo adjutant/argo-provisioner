@@ -36,3 +36,6 @@ os_packages:
   - rustup-init
   - direnv
   - uv
+
+# ZFS utilities are already part of the base system.
+zfs_available: true

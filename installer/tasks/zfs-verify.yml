@@ -1,0 +1,17 @@
+---
+- name: Verify optional ZFS utilities without accessing pools or disks
+  ansible.builtin.shell: |
+    set -e
+    command -v zfs
+    command -v zpool
+  environment:
+    PATH: /usr/local/sbin:/usr/local/bin:/usr/pkg/sbin:/usr/pkg/bin:/usr/sbin:/usr/bin:/sbin:/bin
+  changed_when: false
+  when: install_zfs | bool and zfs_available | bool and not ansible_check_mode
+  tags: packages
+
+- name: Explain why optional ZFS is skipped on this platform
+  ansible.builtin.debug:
+    msg: ZFS is unavailable in this platform's official repositories or base system; no third-party repositories will be added.
+  when: install_zfs | bool and not (zfs_available | bool)
+  tags: packages

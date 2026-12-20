@@ -38,3 +38,14 @@ os_packages:
   - golang-go
   - rustup
   - direnv
+
+# Optional ZFS support from the distribution repository.
+zfs_available: true
+os_zfs_packages:
+  - linux-headers-amd64
+  - zfs-dkms
+  - zfsutils-linux
+# Standard installer sources; override if the guest uses another source file.
+debian_zfs_sources:
+  - /etc/apt/sources.list
+  - /etc/apt/sources.list.d/debian.sources

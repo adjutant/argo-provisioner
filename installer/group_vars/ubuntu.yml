@@ -40,3 +40,8 @@ os_packages:
   - golang-go
   - rustup
   - direnv
+
+# Optional ZFS support from the distribution repository.
+zfs_available: true
+os_zfs_packages:
+  - zfsutils-linux

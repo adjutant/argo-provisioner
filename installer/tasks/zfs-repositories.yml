@@ -1,0 +1,44 @@
+---
+- name: Enable the official Debian contrib component for optional ZFS
+  become: true
+  when: install_zfs | bool and 'debian' in group_names
+  tags: packages
+  block:
+    - name: Locate the configured Debian source files
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop: "{{ debian_zfs_sources }}"
+      register: zfs_sources
+
+    - name: Require at least one configured Debian source file
+      ansible.builtin.assert:
+        that: zfs_sources.results | selectattr('stat.exists') | list | length > 0
+        fail_msg: Set debian_zfs_sources to the existing Debian OS repository files.
+
+    - name: Add contrib to existing Debian source components
+      ansible.builtin.replace:
+        path: "{{ item.item }}"
+        regexp: '^((?:deb(?:-src)?[ \t]+(?:\[[^\]\n]*\][ \t]+)?\S+[ \t]+\S+[ \t]+|Components:[ \t]+)main(?![^\n#]*\bcontrib\b)[^\n#]*?)([ \t]*(?:#[^\n]*)?)$'
+        replace: '\1 contrib\2'
+        backup: true
+      loop: "{{ zfs_sources.results }}"
+      when: item.stat.exists
+      register: zfs_contrib
+
+    - name: Refresh Debian indexes after enabling contrib
+      ansible.builtin.apt:
+        update_cache: true
+      when: zfs_contrib is changed
+      retries: 2
+      async: "{{ 0 if ansible_check_mode else package_install_timeout }}"
+      poll: 5
+
+- name: Build Gentoo ZFS modules for the installed distribution kernel
+  become: true
+  ansible.builtin.lineinfile:
+    path: /etc/portage/package.use/argo-zfs
+    line: sys-fs/zfs dist-kernel
+    create: true
+    mode: '0644'
+  when: install_zfs | bool and 'gentoo' in group_names
+  tags: packages

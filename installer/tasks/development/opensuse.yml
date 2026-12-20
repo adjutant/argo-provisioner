@@ -1,4 +1,6 @@
 ---
+- ansible.builtin.import_tasks: ../zfs-repositories.yml
+
 - ansible.builtin.import_tasks: ../package-cache.yml
   when: manage_package_cache | default(true) | bool
 
@@ -27,7 +29,7 @@
       poll: 5
       become: true
       community.general.zypper:
-        name: "{{ os_packages }}"
+        name: "{{ os_packages + (os_zfs_packages if install_zfs | bool else []) }}"
         state: present
       tags: packages
 
@@ -160,5 +162,7 @@
       when: typescript_project is defined
       register: project
       changed_when: "'installed' in project.stdout_lines"
+
+- ansible.builtin.import_tasks: ../zfs-verify.yml
 
 - ansible.builtin.import_tasks: ../package-policy-complete.yml

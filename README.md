@@ -115,6 +115,34 @@ require a user-run reboot. Native unattended-update services retain their own
 policies. Installing a missing prerequisite or repairing broken libraries can
 also update its required dependencies.
 
+## Optional ZFS tools
+
+ZFS is currently the only optional OS package feature, enabled by default with
+`install_zfs: true`. It adds `zfsutils-linux` on Ubuntu; Debian also adds
+`zfs-dkms` and the kernel header metapackage and enables the official `contrib`
+component in its existing source files. Gentoo adds `sys-fs/zfs`, using Portage's
+normal kernel compatibility checks and `dist-kernel` integration. FreeBSD and
+NetBSD already include ZFS in their base systems. Argo checks that `zfs` and
+`zpool` are installed; it does not create pools, change partitions, or prove the running kernel module is usable.
+A kernel update may need a reboot before ZFS can be used.
+
+Arch, Fedora and openSUSE are skipped because they require additional ZFS
+repositories; OpenBSD and DragonFly BSD have no native ZFS support. No external
+repositories are added. See the vendor installation notes:
+https://openzfs.github.io/openzfs-docs/Getting%20Started/index.html
+https://packages.gentoo.org/packages/sys-fs/zfs
+https://wiki.netbsd.org/zfs/
+
+```sh
+./argo configure --tags packages        # add missing prerequisites, including ZFS where supported
+./argo configure -e install_zfs=false   # omit optional ZFS installation (keeps existing packages)
+```
+
+Per-platform optional package names are in `os_zfs_packages` in
+`installer/group_vars/`. Override `debian_zfs_sources` if Debian's standard
+installer source files have been relocated. Repository URLs and cache fallback
+are preserved when enabling `contrib`.
+
 ## Rebuild from empty disks
 
 Run the purge script on the inventory's local KVM host with its explicit libvirt

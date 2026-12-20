@@ -23,3 +23,8 @@ package_cache_fedora_repositories:
 upgrade_packages: false
 skip_upgrade: false
 argo_provisioned_marker: /var/lib/argo/provisioned
+
+# Optional filesystem tooling from official repositories or the base system.
+install_zfs: true
+os_zfs_packages: []
+zfs_available: false

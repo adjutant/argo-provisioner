@@ -40,3 +40,8 @@ os_packages:
 # duf requires an explicit ~amd64 keyword.
 os_testing_packages:
   - sys-fs/duf
+
+# Optional ZFS support from the distribution repository.
+zfs_available: true
+os_zfs_packages:
+  - sys-fs/zfs
