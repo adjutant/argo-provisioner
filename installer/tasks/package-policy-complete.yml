@@ -1,5 +1,6 @@
 ---
 - name: Record successful full provisioning for future runs
+  tags: provisioning
   become: true
   when: not ansible_check_mode
   block:

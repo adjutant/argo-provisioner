@@ -84,6 +84,35 @@ class ParallelProvisioningTest(unittest.TestCase):
         self.assertEqual([p.stem for p in self.root.glob("*.started")], ["gentoo"])
         self.assertTrue((self.root / "gentoo.done").exists(), result.stdout)
 
+    def test_upgrade_uses_existing_access(self):
+        tasks = self.root / "installer/tasks"
+        with (tasks / "development/debian.yml").open("a") as development:
+            development.write("""
+- ansible.builtin.assert:
+    that: upgrade_packages | bool
+""")
+        result = self.launch("upgrade", "--limit", "mock-debian", "-e", "failed_guest=mock-debian")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual([p.stem for p in self.root.glob("*.done")], ["debian"])
+
+    def test_upgrade_excludes_provisioning_writes(self):
+        # List static imports only. Never execute the real guest tasks.
+        installer = self.root / "installer"
+        shutil.copytree(ROOT / "installer/tasks", installer / "tasks", dirs_exist_ok=True)
+        (installer / "configure.yml").write_text("""- hosts: debian
+  gather_facts: false
+  tasks:
+    - import_tasks: tasks/development/debian.yml
+""")
+        result = self.launch("upgrade", "--list-tasks")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        for name in ("Upgrade installed packages", "Install or update uv", "Verify developer tools"):
+            self.assertIn(name, result.stdout)
+        for name in ("Load user tools", "Preserve Bash", "Load Bash settings", "Register the packaged",
+                     "Set the administrator", "Create the provisioning state directory",
+                     "Mark this guest", "Distinguish interrupted", "Write portable package cache"):
+            self.assertNotIn(name, result.stdout)
+
     def test_standalone_commands_do_not_wait_for_slow_guests(self):
         for action, play in (("install", "install"), ("access", "access"), ("shutdown", "power")):
             with self.subTest(action=action):

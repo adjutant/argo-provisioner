@@ -10,7 +10,7 @@ esac
 action=$1
 shift
 if [ "$action" = upgrade ]; then
-    set -- -e upgrade_packages=true "$@"
+    set -- -e upgrade_packages=true --skip-tags provisioning "$@"
 fi
 if [ "$playbook" = power ]; then
     set -- "$@" -e "operation=$action"

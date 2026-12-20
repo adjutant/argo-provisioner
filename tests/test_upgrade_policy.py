@@ -1,8 +1,5 @@
 """Exercise package upgrade policy locally with package-manager doubles."""
-import os
 from pathlib import Path
-import shutil
-import subprocess
 import tempfile
 import unittest
 
@@ -134,19 +131,6 @@ class UpgradePolicyTest(unittest.TestCase):
             for group, refresh in refreshes.items():
                 self.assertEqual((work / (group + '.log')).read_text().splitlines(),
                                  [refresh] * 3, group)
-
-    def test_upgrade_launcher_selects_configure_and_explicit_flag(self):
-        with tempfile.TemporaryDirectory() as folder:
-            work = Path(folder)
-            shutil.copy(INSTALLER.parent / 'argo', work)
-            runner = work / 'ansible-playbook'
-            runner.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\n')
-            runner.chmod(0o755)
-            result = subprocess.run(['./argo', 'upgrade', '--limit', 'test-guest'], cwd=work,
-                                    env=dict(os.environ, PATH=f'{work}:' + os.environ['PATH'], ANSIBLE_FORKS='1'),
-                                    capture_output=True, text=True)
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertIn('installer/configure.yml\n-e\nupgrade_packages=true\n--limit\ntest-guest', result.stdout)
 
     def test_repeat_run_preserves_installed_python_rust_and_node(self):
         with tempfile.TemporaryDirectory() as folder:

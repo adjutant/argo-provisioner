@@ -8,6 +8,7 @@
   tags: always
 
 - ansible.builtin.import_tasks: access.yml
+  tags: provisioning
   vars:
     ansible_user: root
     ansible_become: false

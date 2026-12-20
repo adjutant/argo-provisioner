@@ -103,8 +103,12 @@ provisioning writes `/var/lib/argo/provisioned` only after the final checks pass
 Later runs preserve installed package and developer-tool versions; missing tools
 are still installed. Guests provisioned by older Argo versions are recognized
 by their managed login profile and are treated as existing guests.
-Use `-e upgrade_packages=true` with `setup`, `configure` or a per-OS playbook
-for the same explicit upgrade behavior. `skip_upgrade=true` takes precedence.
+
+`./argo upgrade` requires an existing administrator login and passwordless sudo.
+It leaves SSH access, accounts, sudo rules, login profiles, package cache
+settings and provisioning markers alone. To upgrade during normal provisioning,
+pass `-e upgrade_packages=true` to `setup`, `configure` or a per-OS playbook.
+`skip_upgrade=true` takes precedence.
 A failed first provisioning is retried on the next full run. A packages-only
 run does not mark a fresh guest fully provisioned.
 

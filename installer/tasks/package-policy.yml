@@ -37,6 +37,7 @@
                argo_legacy_profile.rc | default(1) != 0)) }}
 
     - name: Record the beginning of a fresh provisioning attempt
+      tags: provisioning
       become: true
       when:
         - not ansible_check_mode

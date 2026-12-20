@@ -1,10 +1,12 @@
 ---
 # The BSDs install Bash with the development packages, after account creation.
 - name: Check Bash before changing the login shell
+  tags: provisioning
   ansible.builtin.command: "{{ bash_path }} --version"
   changed_when: false
 
 - name: Load user tools in interactive Bash sessions
+  tags: provisioning
   ansible.builtin.blockinfile:
     path: ~/.bashrc
     create: true
@@ -17,6 +19,7 @@
       fi
 
 - name: Preserve Bash's fallback login files when creating a profile
+  tags: provisioning
   ansible.builtin.copy:
     dest: ~/.bash_profile
     force: false
@@ -28,6 +31,7 @@
       fi
 
 - name: Load Bash settings if the existing profile did not already load them
+  tags: provisioning
   ansible.builtin.blockinfile:
     path: ~/.bash_profile
     create: true
@@ -38,6 +42,7 @@
       fi
 
 - name: Register the packaged Bash shell on BSD
+  tags: provisioning
   become: true
   ansible.builtin.lineinfile:
     path: /etc/shells
@@ -45,12 +50,14 @@
   when: bash_path.startswith(('/usr/local/', '/usr/pkg/'))
 
 - name: Set the administrator's login shell to Bash
+  tags: provisioning
   become: true
   ansible.builtin.user:
     name: "{{ admin_user }}"
     shell: "{{ bash_path }}"
 
 - name: Reconnect to pick up the administrator's login shell
+  tags: provisioning
   ansible.builtin.meta: reset_connection
 
 - name: Verify developer tools through the administrator's interactive login shell

@@ -11,7 +11,7 @@
       openbsd: /etc/rc.d/argo_cache
       bsd: "{{ '/etc/rc.d/argo_cache' if cache_group == 'netbsd' else '/usr/local/etc/rc.d/argo_cache' }}"
     cache_python: "{{ ansible_python_interpreter | default(ansible_facts.discovered_interpreter_python) }}"
-  tags: [repositories, packages, sudo]
+  tags: [repositories, packages, sudo, provisioning]
   block:
     - name: Validate the optional cache endpoint and listener settings
       ansible.builtin.assert:
