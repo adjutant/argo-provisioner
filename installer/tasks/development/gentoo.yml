@@ -6,7 +6,7 @@
   vars:
     bash_path: /bin/bash
     build_env: |
-      export JAVA_HOME="/opt/openjdk-bin-25"
+      export JAVA_HOME="/usr/lib64/openjdk-25"
       export PATH="$HOME/.local/bin:$JAVA_HOME/bin:$HOME/.cargo/bin:$PATH"
     node_env: |
       export NVM_DIR="$HOME/.nvm"
