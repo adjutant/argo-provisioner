@@ -1,0 +1,22 @@
+---
+- name: Apply all OpenBSD base patches including updates to syspatch itself
+  ansible.builtin.shell: |
+    set -eu
+    attempt=0
+    while [ "$attempt" -lt 5 ]; do
+      attempt=$((attempt + 1))
+      result=0
+      /usr/sbin/syspatch || result=$?
+      case "$result" in 0|2) ;; *) exit "$result" ;; esac
+      pending=$(/usr/sbin/syspatch -c)
+      if [ -z "$pending" ]; then exit 0; fi
+    done
+    echo 'OpenBSD patches remain after five passes' >&2
+    exit 1
+  args:
+    executable: /bin/sh
+  environment:
+    TMPDIR: /var/tmp
+  retries: 2
+  async: "{{ base_upgrade_timeout }}"
+  poll: 10

@@ -87,33 +87,45 @@ if Python reports a missing OpenSSL library, the repair first upgrades
 `security/openssl` and affected dependencies and checks Python TLS again.
 Omit `--tags sudo` to continue through package and developer tool installation.
 
-## Package upgrades
+## Package and base-system upgrades
 
 ```sh
-./argo setup                         # new guest: upgrade packages, then provision
+./argo setup                         # new guest: upgrade, then provision
 ./argo configure                     # existing guest: install missing prerequisites only
-./argo upgrade                       # explicitly upgrade OS packages and managed developer tools
+./argo upgrade                       # explicit package/tool upgrades and FreeBSD/OpenBSD base patches
 ./argo upgrade --limit ubuntu        # upgrade only selected guests
-./argo setup -e skip_upgrade=true    # skip the first-run full upgrade
+./argo setup -e skip_upgrade=true    # skip the first-run upgrade
 ```
 
-The first full provisioning upgrades all installed packages from the configured
-repositories before installing developer prerequisites. Successful provisioning
-writes `/var/lib/argo/provisioned` only after the final checks pass. Later runs
-preserve installed versions of packages, uv, managed Python, Rust, nvm and Node.
-Missing tools are still installed. Guests provisioned by older Argo versions are
-recognized by the managed login profile and are treated as existing guests.
+The first full provisioning upgrades installed repository packages on all ten
+guests and applies native binary base patches on FreeBSD and OpenBSD. Successful
+provisioning writes `/var/lib/argo/provisioned` only after the final checks pass.
+Later runs preserve installed package and developer-tool versions; missing tools
+are still installed. Guests provisioned by older Argo versions are recognized
+by their managed login profile and are treated as existing guests.
 Use `-e upgrade_packages=true` with `setup`, `configure` or a per-OS playbook
 for the same explicit upgrade behavior. `skip_upgrade=true` takes precedence.
 A failed first provisioning is retried on the next full run. A packages-only
 run does not mark a fresh guest fully provisioned.
 
-“Latest” means the versions offered by the guest's configured release and
-repositories, including quarterly BSD package branches. This does not switch
-OS releases, upgrade BSD base systems, or reboot guests. Kernel updates may
-require a user-run reboot. Native unattended-update services retain their own
-policies. Installing a missing prerequisite or repairing broken libraries can
-also update its required dependencies.
+| Platform | Base-system update during an upgrade |
+| --- | --- |
+| Linux guests | Included in the native package-manager upgrade |
+| FreeBSD | `freebsd-update fetch install`; pkgbase installations use native `pkg` |
+| OpenBSD | `syspatch`, repeated if the tool updates itself |
+| NetBSD, DragonFly BSD | Skipped; installed packages and developer tools still upgrade |
+
+“Latest” follows configured repositories and the installed release, including
+quarterly BSD package branches. Argo does not change OS releases, build an OS
+from source, or reboot guests automatically. Kernel patches may require a
+user-run reboot. FreeBSD/OpenBSD retain native verification of binary patches;
+each patch operation is limited by `base_upgrade_timeout` (3,600 seconds).
+Native unattended-update services retain their own policies. Installing missing
+prerequisites or repairing broken libraries can update required dependencies.
+
+Native update references:
+https://docs.freebsd.org/en/books/handbook/cutting-edge/
+https://man.openbsd.org/syspatch.8
 
 ## Optional ZFS tools
 
@@ -123,7 +135,8 @@ ZFS is currently the only optional OS package feature, enabled by default with
 component in its existing source files. Gentoo adds `sys-fs/zfs`, using Portage's
 normal kernel compatibility checks and `dist-kernel` integration. FreeBSD and
 NetBSD already include ZFS in their base systems. Argo checks that `zfs` and
-`zpool` are installed; it does not create pools, change partitions, or prove the running kernel module is usable.
+`zpool` are installed; it does not create pools, change partitions, or prove the
+running kernel module is usable.
 A kernel update may need a reboot before ZFS can be used.
 
 Arch, Fedora and openSUSE are skipped because they require additional ZFS

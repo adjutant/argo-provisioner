@@ -1,0 +1,18 @@
+---
+# pkgbase guests are already updated by the native pkg upgrade transaction.
+- name: Detect packaged FreeBSD base components
+  ansible.builtin.command:
+    argv: [/usr/local/sbin/pkg, query, -g, '%n', 'FreeBSD-*']
+  register: freebsd_base_packages
+  changed_when: false
+  failed_when: freebsd_base_packages.rc not in [0, 1]
+
+- name: Fetch and install FreeBSD security and errata updates
+  ansible.builtin.command:
+    argv: [/usr/sbin/freebsd-update, --not-running-from-cron, fetch, install]
+  environment:
+    PAGER: cat
+  when: freebsd_base_packages.stdout_lines | select('match', '^FreeBSD-(runtime|kernel-)') | list | length == 0
+  retries: 2
+  async: "{{ base_upgrade_timeout }}"
+  poll: 10

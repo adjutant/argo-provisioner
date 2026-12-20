@@ -1,0 +1,23 @@
+---
+- name: Apply native binary base patches on FreeBSD and OpenBSD
+  become: true
+  when: argo_upgrade | bool and group_names[0] in ['freebsd', 'openbsd']
+  tags: packages
+  block:
+    - name: Describe BSD base patching in check mode
+      ansible.builtin.debug:
+        msg: Apply binary base patches within the installed FreeBSD/OpenBSD release; no automatic reboot.
+      when: ansible_check_mode
+
+    - name: Apply FreeBSD base-system patches
+      ansible.builtin.import_tasks: base-upgrade/freebsd.yml
+      when: "'freebsd' in group_names and not ansible_check_mode"
+
+    - name: Apply OpenBSD base-system patches
+      ansible.builtin.import_tasks: base-upgrade/openbsd.yml
+      when: "'openbsd' in group_names and not ansible_check_mode"
+
+    - name: Report that kernel patches may require a user-run reboot
+      ansible.builtin.debug:
+        msg: Base patching completed. Kernel patches may require a reboot; Argo does not reboot automatically.
+      when: not ansible_check_mode

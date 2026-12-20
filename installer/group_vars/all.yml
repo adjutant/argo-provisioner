@@ -28,3 +28,6 @@ argo_provisioned_marker: /var/lib/argo/provisioned
 install_zfs: true
 os_zfs_packages: []
 zfs_available: false
+
+# Limit each native FreeBSD/OpenBSD binary patch operation.
+base_upgrade_timeout: 3600

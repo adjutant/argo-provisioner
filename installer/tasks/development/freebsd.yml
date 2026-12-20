@@ -44,6 +44,8 @@
       when: missing_packages | length > 0
       tags: packages
 
+    - ansible.builtin.import_tasks: ../upgrade-system.yml
+
     - name: Create the user executable directory
       ansible.builtin.file:
         path: ~/.local/bin
